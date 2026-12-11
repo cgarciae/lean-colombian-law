@@ -5,6 +5,10 @@ Simulates repealing or deleting articles/numerales across all compiled statutes
 in data/*.csv and flags every intra-law and cross-law citation that would break
 if the bill were enacted without conforming amendments.
 
+The Python CLI excludes outgoing citations from permanent articles removed by
+the same bill. This corpus-level filtering is not part of CoLaw.BillLinter's
+Lean proofs or the browser linter.
+
 Usage:
   python3 tools/lint_bill.py --self-test
   python3 tools/lint_bill.py examples/bills/reforma_ejemplo.json
@@ -38,12 +42,7 @@ def load_corpus():
                     "repealed": r["is_repealed"] == "true",
                     "numerales": set(x for x in r["numerales"].split("|") if x),
                     "repealed_numerales": set(x for x in r["repealed_numerales"].split("|") if x),
-                    "unit_ids": set(),
-                    "active_unit_ids": set(),
                 }
-            units[k]["unit_ids"].add(r["unit_id"])
-            if r["is_repealed"] != "true":
-                units[k]["active_unit_ids"].add(r["unit_id"])
 
     refs_by_target = defaultdict(list)
     with (DATA / "references.csv").open(encoding="utf-8", newline="") as f:
@@ -55,26 +54,21 @@ def load_corpus():
 
 def lint_bill(bill: dict, laws: dict, units: dict, refs_by_target: dict) -> dict:
     broken = []
-    # Article-level repeal/delete operations also remove the citations contained
-    # in those source articles. Do not report those citations as broken by this bill.
+    # The scraper already excludes citations from repealed source units. Filter
+    # sources removed by this bill using the same permanent-article scope as
+    # load_corpus; unsupported or unknown sources must retain their citations.
     removed_sources = {
         (op["law_id"], str(op["article_key"]))
         for op in bill.get("operations", [])
         if op.get("op") in ("repeal_article", "delete_article")
+        and (op["law_id"], str(op["article_key"])) in units
     }
 
     def surviving_refs(refs):
         for ref in refs:
             source_key = (ref["law_id"], ref["source_article_key"])
-            source = units.get(source_key)
-            # If the source is in the compiled corpus, it must be active and
-            # survive the simulated bill to contribute a newly broken citation.
-            if source is not None:
-                if ref["unit_id"] not in source["active_unit_ids"]:
-                    continue
-                if source_key in removed_sources:
-                    continue
-            yield ref
+            if source_key not in removed_sources:
+                yield ref
 
     for op in bill.get("operations", []):
         kind = op["op"]
@@ -143,28 +137,45 @@ def self_test():
     )
     assert res_cp86["cross_law_breakages"] > 0, "Expected cross-law references to Constitution Art. 86"
 
-    # 4. A bill that deletes one citing article and repeals its target should
-    # report only citations that remain in force after the bill.
+    # 4. Removing a source must suppress its citations for every supported target
+    # operation, regardless of operation order. Same-number articles in another
+    # law and transitory sources must remain in the report.
     sample_units = {
-        ("law-a", "10"): {"repealed": False, "numerales": set(), "repealed_numerales": set(), "unit_ids": {"art_10"}, "active_unit_ids": {"art_10"}},
-        ("law-b", "20"): {"repealed": False, "numerales": set(), "repealed_numerales": set(), "unit_ids": {"art_20"}, "active_unit_ids": {"art_20"}},
-        ("law-target", "5"): {"repealed": False, "numerales": set(), "repealed_numerales": set(), "unit_ids": {"art_5"}, "active_unit_ids": {"art_5"}},
+        ("law-a", "10"): {"repealed": False, "numerales": {"1"}},
+        ("law-b", "10"): {"repealed": False, "numerales": set()},
+        ("law-target", "5"): {"repealed": False, "numerales": {"1"}},
     }
     sample_refs = {
         ("law-target", "5"): [
-            {"law_id": "law-a", "unit_id": "art_10", "source_article_key": "10", "cited_numerales": ""},
-            {"law_id": "law-b", "unit_id": "art_20", "source_article_key": "20", "cited_numerales": ""},
+            {"law_id": "law-a", "source_article_key": "10", "cited_numerales": "1"},
+            {"law_id": "law-b", "source_article_key": "10", "cited_numerales": "1"},
+            {"law_id": "law-a", "source_article_key": "transitorio-10", "cited_numerales": "1"},
         ]
     }
-    res_removed_source = lint_bill(
-        {"title": "Remove a citing source", "operations": [
-            {"op": "delete_article", "law_id": "law-a", "article_key": "10"},
-            {"op": "repeal_article", "law_id": "law-target", "article_key": "5"},
-        ]},
-        {}, sample_units, sample_refs,
-    )
-    assert res_removed_source["newly_broken_citations"] == 1
-    assert res_removed_source["breakages"][0]["citing_law"] == "law-b"
+    for target_kind in ("repeal_article", "delete_article", "repeal_numeral"):
+        target_op = {"op": target_kind, "law_id": "law-target", "article_key": "5"}
+        if target_kind == "repeal_numeral":
+            target_op["numeral"] = "1"
+        baseline = lint_bill({"operations": [target_op]}, {}, sample_units, sample_refs)
+        assert baseline["newly_broken_citations"] == 3, target_kind
+        for source_kind in ("repeal_article", "delete_article"):
+            # Integer article keys are accepted by the CLI too.
+            source_op = {"op": source_kind, "law_id": "law-a", "article_key": 10}
+            for ops in ([source_op, target_op], [target_op, source_op]):
+                result = lint_bill({"operations": ops}, {}, sample_units, sample_refs)
+                assert result["newly_broken_citations"] == 2, (source_kind, target_kind)
+                assert [(b["citing_law"], b["citing_article"]) for b in result["breakages"]] == [
+                    ("law-b", "10"), ("law-a", "transitorio-10"),
+                ]
+
+        # Removing a numeral does not remove all citations in its source article.
+        # Unknown/transitory source operations are outside the loaded target scope.
+        for source_op in (
+            {"op": "repeal_numeral", "law_id": "law-a", "article_key": "10", "numeral": "1"},
+            {"op": "delete_article", "law_id": "law-a", "article_key": "transitorio-10"},
+        ):
+            result = lint_bill({"operations": [source_op, target_op]}, {}, sample_units, sample_refs)
+            assert result["breakages"] == baseline["breakages"], (source_op, target_kind)
 
     print(
         f"Self-test passed across {len(laws)} statutes: "
