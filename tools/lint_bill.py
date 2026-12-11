@@ -38,7 +38,12 @@ def load_corpus():
                     "repealed": r["is_repealed"] == "true",
                     "numerales": set(x for x in r["numerales"].split("|") if x),
                     "repealed_numerales": set(x for x in r["repealed_numerales"].split("|") if x),
+                    "unit_ids": set(),
+                    "active_unit_ids": set(),
                 }
+            units[k]["unit_ids"].add(r["unit_id"])
+            if r["is_repealed"] != "true":
+                units[k]["active_unit_ids"].add(r["unit_id"])
 
     refs_by_target = defaultdict(list)
     with (DATA / "references.csv").open(encoding="utf-8", newline="") as f:
@@ -50,6 +55,27 @@ def load_corpus():
 
 def lint_bill(bill: dict, laws: dict, units: dict, refs_by_target: dict) -> dict:
     broken = []
+    # Article-level repeal/delete operations also remove the citations contained
+    # in those source articles. Do not report those citations as broken by this bill.
+    removed_sources = {
+        (op["law_id"], str(op["article_key"]))
+        for op in bill.get("operations", [])
+        if op.get("op") in ("repeal_article", "delete_article")
+    }
+
+    def surviving_refs(refs):
+        for ref in refs:
+            source_key = (ref["law_id"], ref["source_article_key"])
+            source = units.get(source_key)
+            # If the source is in the compiled corpus, it must be active and
+            # survive the simulated bill to contribute a newly broken citation.
+            if source is not None:
+                if ref["unit_id"] not in source["active_unit_ids"]:
+                    continue
+                if source_key in removed_sources:
+                    continue
+            yield ref
+
     for op in bill.get("operations", []):
         kind = op["op"]
         target_law = op["law_id"]
@@ -61,7 +87,7 @@ def lint_bill(bill: dict, laws: dict, units: dict, refs_by_target: dict) -> dict
         if kind in ("repeal_article", "delete_article"):
             # Only newly broken if the target was currently active
             if u and not u["repealed"]:
-                for r in incoming:
+                for r in surviving_refs(incoming):
                     broken.append({
                         "severity": "error",
                         "op": kind,
@@ -73,7 +99,7 @@ def lint_bill(bill: dict, laws: dict, units: dict, refs_by_target: dict) -> dict
                     })
         elif kind == "repeal_numeral":
             if u and not u["repealed"] and num in u["numerales"]:
-                for r in incoming:
+                for r in surviving_refs(incoming):
                     cnums = [x for x in r.get("cited_numerales", "").split("|") if x]
                     if num in cnums:
                         broken.append({
@@ -117,11 +143,35 @@ def self_test():
     )
     assert res_cp86["cross_law_breakages"] > 0, "Expected cross-law references to Constitution Art. 86"
 
+    # 4. A bill that deletes one citing article and repeals its target should
+    # report only citations that remain in force after the bill.
+    sample_units = {
+        ("law-a", "10"): {"repealed": False, "numerales": set(), "repealed_numerales": set(), "unit_ids": {"art_10"}, "active_unit_ids": {"art_10"}},
+        ("law-b", "20"): {"repealed": False, "numerales": set(), "repealed_numerales": set(), "unit_ids": {"art_20"}, "active_unit_ids": {"art_20"}},
+        ("law-target", "5"): {"repealed": False, "numerales": set(), "repealed_numerales": set(), "unit_ids": {"art_5"}, "active_unit_ids": {"art_5"}},
+    }
+    sample_refs = {
+        ("law-target", "5"): [
+            {"law_id": "law-a", "unit_id": "art_10", "source_article_key": "10", "cited_numerales": ""},
+            {"law_id": "law-b", "unit_id": "art_20", "source_article_key": "20", "cited_numerales": ""},
+        ]
+    }
+    res_removed_source = lint_bill(
+        {"title": "Remove a citing source", "operations": [
+            {"op": "delete_article", "law_id": "law-a", "article_key": "10"},
+            {"op": "repeal_article", "law_id": "law-target", "article_key": "5"},
+        ]},
+        {}, sample_units, sample_refs,
+    )
+    assert res_removed_source["newly_broken_citations"] == 1
+    assert res_removed_source["breakages"][0]["citing_law"] == "law-b"
+
     print(
         f"Self-test passed across {len(laws)} statutes: "
         f"ET Art. 241 repeal flags {res_et241['newly_broken_citations']} citations; "
         f"CP Art. 86 repeal flags {res_cp86['newly_broken_citations']} citations "
-        f"({res_cp86['cross_law_breakages']} cross-law across {len(res_cp86['affected_laws'])} statutes)."
+        f"({res_cp86['cross_law_breakages']} cross-law across {len(res_cp86['affected_laws'])} statutes); "
+        "co-repeal source filtering passed."
     )
 
 
