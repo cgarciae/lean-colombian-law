@@ -1,0 +1,21 @@
+{
+  "articles": 19178,
+  "cross_law_references": 3034,
+  "distinct_sections": 2190,
+  "duplicate_keys": 18,
+  "intra_law_references": 3054,
+  "laws": 67,
+  "literales": 5024,
+  "missing_numeral_targets": 17,
+  "numeral_checks": 470,
+  "numerales": 13363,
+  "paragrafos": 4939,
+  "references": 6088,
+  "repealed_articles": 1315,
+  "repealed_numeral_targets": 29,
+  "repealed_numerales_defined": 93,
+  "repealed_targets": 307,
+  "transitorios": 134,
+  "units_with_hierarchy": 19166,
+  "unresolved": 63
+}

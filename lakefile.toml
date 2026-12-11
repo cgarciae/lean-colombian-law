@@ -1,0 +1,7 @@
+name = "CoLaw"
+version = "0.1.0"
+defaultTargets = ["CoLaw"]
+
+[[lean_lib]]
+name = "CoLaw"
+globs = ["CoLaw", "CoLaw.Basic", "CoLaw.Gen.+"]

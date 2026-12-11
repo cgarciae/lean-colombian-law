@@ -1,0 +1,16 @@
+{
+  "title": "Proyecto de ejemplo: Derogatoria simulada de ET Art. 241 y CST Art. 64",
+  "description": "Simulates repealing Estatuto Tributario Art. 241 and Código Sustantivo del Trabajo Art. 64 without updating cross-references.",
+  "operations": [
+    {
+      "op": "repeal_article",
+      "law_id": "estatuto-tributario",
+      "article_key": "241"
+    },
+    {
+      "op": "repeal_article",
+      "law_id": "codigo-sustantivo-trabajo",
+      "article_key": "64"
+    }
+  ]
+}
