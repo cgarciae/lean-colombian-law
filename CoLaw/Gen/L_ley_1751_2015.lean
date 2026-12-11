@@ -15,7 +15,7 @@ def articles_0 : List CoLaw.Unit := [{ key := "1", repealed := false, numerales 
 def articles : List CoLaw.Unit := articles_0
 def transitorios : List CoLaw.Unit := ([] : List CoLaw.Unit)
 def law : Law := { id := "ley-1751-2015", edition := "30 de noviembre de 2026 - (Diario Oficial No. 53.698 - 22 de noviembre de 2026)", sections := [h_0, h_1, h_2, h_3], articles := articles, transitorios := transitorios }
-def refs_0 : List CoLaw.Ref := [{ pos := 11, site := "ley-1751-2015/art_5_6", citedKey := "12" }]
+def refs_0 : List CoLaw.Ref := [{ pos := 5, site := "ley-2433-2024/art_7_8", citedKey := "6" }, { pos := 9, site := "ley-2628-2026/art_8_9", citedKey := "10" }, { pos := 11, site := "ley-1751-2015/art_5_6", citedKey := "12" }, { pos := 14, site := "ley-2518-2025/art_9_10", citedKey := "15" }, { pos := 24, site := "ley-2559-2025/art_33_34", citedKey := "25" }]
 def refs : List CoLaw.Ref := refs_0
 def trie_0 : ByteTrie := (ByteTrie.node (some 0) [(48, (ByteTrie.node (some 9) [])), (49, (ByteTrie.node (some 10) [])), (50, (ByteTrie.node (some 11) [])), (51, (ByteTrie.node (some 12) [])), (52, (ByteTrie.node (some 13) [])), (53, (ByteTrie.node (some 14) [])), (54, (ByteTrie.node (some 15) [])), (55, (ByteTrie.node (some 16) [])), (56, (ByteTrie.node (some 17) [])), (57, (ByteTrie.node (some 18) []))])
 def trie_1 : ByteTrie := (ByteTrie.node (some 1) [(48, (ByteTrie.node (some 19) [])), (49, (ByteTrie.node (some 20) [])), (50, (ByteTrie.node (some 21) [])), (51, (ByteTrie.node (some 22) [])), (52, (ByteTrie.node (some 23) [])), (53, (ByteTrie.node (some 24) [])), (54, (ByteTrie.node (some 25) []))])

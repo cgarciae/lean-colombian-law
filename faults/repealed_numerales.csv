@@ -1,6 +1,7 @@
 law_id,unit_id,source_article_key,position_in_unit,target_law_id,cited_key,cited_numerales,extraction_kind,cited_numeral,repealed_numerales
 ley-0142-1994,art_18_19,19,8,codigo-comercio,457,1|2,senado_href,2,2
-estatuto-arbitraje,art_117_118,118,4,estatuto-consumidor,43,12,senado_href,12,12
+ley-2524-2025,art_39_40,40,4,codigo-general-proceso,22,23,senado_href,23,23|5|6
+estatuto-arbitraje,art_117_118,118,6,estatuto-consumidor,43,12,senado_href,12,12
 codigo-general-proceso,art_632_626,626,20,estatuto-consumidor,58,8,senado_href,8,8
 ley-1150-2007,art_31_32,32,8,estatuto-contratacion-publica,30,11,senado_href,11,11
 estatuto-tributario,art_274_191,191,6,estatuto-tributario,207-2,1|2|3|6|9,senado_href,1,1|10|11|2|3|4|5|7|8

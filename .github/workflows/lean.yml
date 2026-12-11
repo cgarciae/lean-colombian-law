@@ -16,16 +16,20 @@ jobs:
           curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
-      - name: Verify deterministic generation
+      - name: Verify deterministic generation & site-data export
         run: |
           python3 tools/generate.py
-          git diff --exit-code CoLaw/Gen/ CoLaw.lean faults/ summary.json
+          python3 tools/export_site_data.py
+          git diff --exit-code CoLaw/Gen/ CoLaw.lean faults/ summary.json site/site-data.json
 
-      - name: Build all 67 compiled statutes + 9 formal proof modules
+      - name: Build all 426 compiled statutes + 13 formal proof modules
         run: |
           lake build CoLaw CoLaw.Basic CoLaw.Mutation CoLaw.JornadaLey2101 \
             CoLaw.PrestacionesCst CoLaw.SeguridadSocial CoLaw.EstatutoTributario \
-            CoLaw.ConstitucionAuditoria CoLaw.ParchesVerificados CoLaw.BillLinter
+            CoLaw.ConstitucionAuditoria CoLaw.ReformaPensional2381 \
+            CoLaw.ReformaLaboral2466 CoLaw.ProcesalCpacaCgp \
+            CoLaw.JurisprudenciaConstitucional CoLaw.ParchesVerificados \
+            CoLaw.BillLinter
 
       - name: Run trust-minimization & axiom audit
         run: bash tools/audit.sh

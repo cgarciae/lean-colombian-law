@@ -174,4 +174,39 @@ theorem art64_patch_preserves_below_10smmlv (smmlv salary extraYears : Nat) (h :
   have hm : min salary (10 * smmlv) = salary := Nat.min_eq_left (by omega)
   simp [h, hm]
 
+/-! ## Patch 5: Marginal Brackets for Ley 2381 de 2024 Art. 20 FSP -/
+
+/-- Patched marginal Ley 2381 Art. 20 FSP contribution (`10000 × COP`) on IBC capped at `25 SMMLV`. -/
+def fsp2381MarginalScaled (smmlv salary : Nat) : Nat :=
+  let ibc := min salary (25 * smmlv)
+  150 * slice ibc (4 * smmlv) (7 * smmlv) +
+  180 * slice ibc (7 * smmlv) (11 * smmlv) +
+  250 * slice ibc (11 * smmlv) (19 * smmlv) +
+  280 * slice ibc (19 * smmlv) (20 * smmlv) +
+  300 * slice ibc (20 * smmlv) (25 * smmlv)
+
+/-- Patched net pay after marginal Ley 2381 Art. 20 FSP (`10000 × COP`). -/
+def netAfterFsp2381Patched (smmlv salary : Nat) : Nat :=
+  10000 * salary - fsp2381MarginalScaled smmlv salary
+
+/-- **Patch 5 Soundness**: Marginal Ley 2381 FSP eliminates ALL 5 amplified cliffs simultaneously —
+    for ANY `smmlv` and ANY `s₁ < s₂`, net pay strictly increases! -/
+theorem fsp2381_marginal_eliminates_all_five_cliffs (smmlv s₁ s₂ : Nat) (hlt : s₁ < s₂) :
+    netAfterFsp2381Patched smmlv s₁ < netAfterFsp2381Patched smmlv s₂ := by
+  unfold netAfterFsp2381Patched fsp2381MarginalScaled
+  dsimp only
+  have hibc : min s₁ (25 * smmlv) ≤ min s₂ (25 * smmlv) := by omega
+  have hdiff : min s₂ (25 * smmlv) - min s₁ (25 * smmlv) ≤ s₂ - s₁ := by omega
+  have h1 := slice_lip (4 * smmlv) (7 * smmlv) _ _ hibc
+  have h2 := slice_lip (7 * smmlv) (11 * smmlv) _ _ hibc
+  have h3 := slice_lip (11 * smmlv) (19 * smmlv) _ _ hibc
+  have h4 := slice_lip (19 * smmlv) (20 * smmlv) _ _ hibc
+  have h5 := slice_lip (20 * smmlv) (25 * smmlv) _ _ hibc
+  have hb1 : slice (min s₁ (25 * smmlv)) (4 * smmlv) (7 * smmlv) ≤ s₁ := by unfold slice; omega
+  have hb2 : slice (min s₁ (25 * smmlv)) (7 * smmlv) (11 * smmlv) ≤ s₁ := by unfold slice; omega
+  have hb3 : slice (min s₁ (25 * smmlv)) (11 * smmlv) (19 * smmlv) ≤ s₁ := by unfold slice; omega
+  have hb4 : slice (min s₁ (25 * smmlv)) (19 * smmlv) (20 * smmlv) ≤ s₁ := by unfold slice; omega
+  have hb5 : slice (min s₁ (25 * smmlv)) (20 * smmlv) (25 * smmlv) ≤ s₁ := by unfold slice; omega
+  omega
+
 end CoLaw.ParchesVerificados

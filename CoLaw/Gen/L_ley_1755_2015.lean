@@ -12,18 +12,18 @@ def articles_0 : List CoLaw.Unit := [{ key := "1", repealed := false, numerales 
 def articles : List CoLaw.Unit := articles_0
 def transitorios : List CoLaw.Unit := ([] : List CoLaw.Unit)
 def law : Law := { id := "ley-1755-2015", edition := "30 de noviembre de 2026 - (Diario Oficial No. 53.698 - 22 de noviembre de 2026)", sections := [h_0], articles := articles, transitorios := transitorios }
-def refs_0 : List CoLaw.Ref := [{ pos := 0, site := "ley-0388-1997/art_26_27", citedKey := "1" }]
+def refs_0 : List CoLaw.Ref := [{ pos := 0, site := "ley-0388-1997/art_26_27", citedKey := "1" }, { pos := 2, site := "ley-2616-2026/art_20_21", citedKey := "14" }]
 def refs : List CoLaw.Ref := refs_0
 def trie_0 : ByteTrie := (ByteTrie.node (some 0) [])
 def trie_1 : ByteTrie := (ByteTrie.node (some 1) [])
 def keyTrie : ByteTrie := ByteTrie.node none [(49, trie_0), (50, trie_1)]
 
 /-- Single-pass O(N + M) kernel check of resolution, repealed articles, repealed numerales, and missing numerales. -/
-theorem scan_eq : scanRefs articles refs = { misplaced := ([] : List (String × String)), repealed := ([] : List (String × String)), repealedNums := ([] : List (String × String × String)), missingNums := ([] : List (String × String × String)) } := by decide +kernel
+theorem scan_eq : scanRefs articles refs = { misplaced := [("ley-2616-2026/art_20_21", "14")], repealed := ([] : List (String × String)), repealedNums := ([] : List (String × String × String)), missingNums := ([] : List (String × String × String)) } := by decide +kernel
 /-- Completeness of `duplicate_keys` and soundness of `keyTrie` (see `CoLaw.duplicates_complete`). -/
 theorem dups_complete_eq : scanDups keyTrie.lookup articles = some ([] : List (Nat × Nat)) := by decide +kernel
 /-- Every unresolved key maps to `none` in `keyTrie` and therefore occurs nowhere in `articles` (see `CoLaw.absent_of_scanDups`). -/
-theorem unresolved_absent : (([] : List String) : List String).all (fun k => (keyTrie.lookup k).isNone) = true := by decide +kernel
+theorem unresolved_absent : (["14"] : List String).all (fun k => (keyTrie.lookup k).isNone) = true := by decide +kernel
 /-- Every listed `(later, earlier)` pair genuinely carries the same article key (see `CoLaw.isDuplicate_sound`). -/
 theorem duplicates_sound : (([] : List (Nat × Nat)) : List (Nat × Nat)).all (isDuplicate (keys law)) = true := by decide +kernel
 

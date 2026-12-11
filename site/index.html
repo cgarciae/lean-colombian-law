@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Colombian Law in Lean 4 — Interactive Explorer &amp; Cliff Simulator</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121931;
+      --panel-2: #182240;
+      --border: #25335c;
+      --text: #e6ecf8;
+      --muted: #93a3c7;
+      --gold: #fcd116;
+      --blue: #3b82f6;
+      --red: #ef4444;
+      --green: #10b981;
+      --cyan: #22d3ee;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .tricolor {
+      height: 4px;
+      background: linear-gradient(90deg, #fcd116 0% 50%, #003893 50% 75%, #ce1126 75% 100%);
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #111936 0%, var(--bg) 100%);
+      padding: 28px 24px 20px;
+    }
+    .wrap { max-width: 1220px; margin: 0 auto; }
+    .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 1.85rem; letter-spacing: -0.02em; }
+    h1 span { color: var(--gold); }
+    .subtitle { color: var(--muted); margin: 6px 0 0; max-width: 760px; font-size: 0.96rem; }
+    .hero-links { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 14px; border-radius: 8px; font-size: 0.86rem; font-weight: 600;
+      text-decoration: none; border: 1px solid var(--border); background: var(--panel); color: var(--text);
+      cursor: pointer; transition: 0.15s border-color, 0.15s background;
+    }
+    .btn:hover { border-color: var(--blue); background: var(--panel-2); }
+    .btn-primary { background: #1d4ed8; border-color: #2563eb; color: #fff; }
+    .btn-primary:hover { background: #2563eb; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 600;
+      background: rgba(59,130,246,0.16); color: #93c5fd; border: 1px solid rgba(59,130,246,0.35);
+    }
+    .badge-green { background: rgba(16,185,129,0.15); color: #6ee7b7; border-color: rgba(16,185,129,0.35); }
+    .badge-red { background: rgba(239,68,68,0.15); color: #fca5a5; border-color: rgba(239,68,68,0.35); }
+    .badge-gold { background: rgba(252,209,22,0.14); color: #fde68a; border-color: rgba(252,209,22,0.35); }
+
+    nav.tabs {
+      display: flex; gap: 6px; margin-top: 22px; overflow-x: auto; padding-bottom: 2px;
+    }
+    nav.tabs button {
+      background: transparent; color: var(--muted); border: 1px solid transparent;
+      padding: 9px 15px; border-radius: 8px; font-size: 0.9rem; font-weight: 600;
+      cursor: pointer; white-space: nowrap; transition: 0.15s;
+    }
+    nav.tabs button:hover { color: var(--text); background: var(--panel); }
+    nav.tabs button.active {
+      color: var(--gold); background: var(--panel-2); border-color: var(--border);
+    }
+
+    main { padding: 24px; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 24px;
+    }
+    .kpi {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px;
+    }
+    .kpi .val { font-size: 1.7rem; font-weight: 800; font-family: var(--mono); color: #fff; }
+    .kpi .lbl { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .kpi .sub { font-size: 0.74rem; color: var(--cyan); margin-top: 6px; font-family: var(--mono); }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px;
+    }
+    .card h2 { margin: 0 0 8px; font-size: 1.18rem; }
+    .card h3 { margin: 0 0 8px; font-size: 1rem; color: var(--gold); }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+
+    .mod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+    .mod-card {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 15px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    }
+    .mod-card .mod-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .mod-card code { font-family: var(--mono); font-size: 0.86rem; color: var(--cyan); font-weight: 700; }
+    .mod-card p { margin: 0; font-size: 0.84rem; color: var(--muted); }
+    .mod-card a { color: #93c5fd; font-size: 0.8rem; text-decoration: none; font-weight: 600; }
+    .mod-card a:hover { text-decoration: underline; }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 16px; }
+    input[type="text"], input[type="number"], select {
+      background: #0d1429; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 12px; font-size: 0.88rem; font-family: var(--sans);
+    }
+    input[type="text"]:focus, input[type="number"]:focus, select:focus {
+      outline: none; border-color: var(--blue);
+    }
+    .pill-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .pill {
+      padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); cursor: pointer;
+    }
+    .pill.active { background: rgba(252,209,22,0.16); color: var(--gold); border-color: rgba(252,209,22,0.5); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; background: #0f162c; position: sticky; top: 0; }
+    tr:hover td { background: rgba(59,130,246,0.06); }
+    td.num, th.num { text-align: right; font-family: var(--mono); }
+    .table-wrap { overflow-x: auto; max-height: 560px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; }
+
+    .sim-grid { display: grid; grid-template-columns: 1fr 340px; gap: 18px; align-items: start; }
+    @media (max-width: 900px) { .sim-grid { grid-template-columns: 1fr; } }
+    .chart-box {
+      background: #0c1224; border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+    }
+    svg.chart { width: 100%; height: 320px; display: block; }
+    .stat-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+    .stat-row { display: flex; justify-content: space-between; font-size: 0.84rem; padding: 5px 0; border-bottom: 1px dashed rgba(147,163,199,0.2); }
+    .stat-row:last-child { border-bottom: none; }
+    .stat-row strong { font-family: var(--mono); }
+
+    .toggle-row { display: flex; align-items: center; gap: 10px; font-size: 0.88rem; }
+    .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; color: var(--green); }
+    .lint-ops { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .op-chip {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px;
+      background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.35); color: #fca5a5;
+      font-family: var(--mono); font-size: 0.8rem;
+    }
+    .op-chip button { background: none; border: none; color: #fff; cursor: pointer; font-weight: 700; }
+
+    footer {
+      border-top: 1px solid var(--border); padding: 20px 24px; color: var(--muted);
+      font-size: 0.82rem; text-align: center; margin-top: 32px;
+    }
+    footer a { color: #93c5fd; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="tricolor"></div>
+  <header>
+    <div class="wrap">
+      <div class="hero-top">
+        <div>
+          <h1>Colombian Law in <span>Lean 4</span></h1>
+          <p class="subtitle">
+            Machine-checked structural compilation of Colombian national legislation paired with zero-<code>sorry</code> formal Lean 4 proof modules, statutory cliff simulations, and an interactive pre-publication bill linter.
+          </p>
+        </div>
+        <div class="hero-links">
+          <span class="badge badge-green">Lean 4.36.0 · 0 sorry · Standard Axioms</span>
+          <a class="btn btn-primary" href="https://github.com/cgarciae/lean-colombian-law" target="_blank" rel="noopener">GitHub Repo</a>
+          <a class="btn" href="https://github.com/cgarciae/lean-colombian-law/blob/main/FINDINGS.md" target="_blank" rel="noopener">FINDINGS.md</a>
+        </div>
+      </div>
+
+      <nav class="tabs" id="main-tabs">
+        <button class="active" data-tab="overview">Overview &amp; Formal Proofs</button>
+        <button data-tab="sim">Interactive Cliff Simulator</button>
+        <button data-tab="statutes">Statute Explorer (<span id="tab-law-count">…</span>)</button>
+        <button data-tab="faults">Structural &amp; Citation Audit (<span id="tab-fault-count">…</span>)</button>
+        <button data-tab="linter">Pre-Publication Bill Linter</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="tab-pane active">
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <div class="card">
+        <h2>Headline Formal Findings (Kernel-Verified)</h2>
+        <p class="muted" style="margin-bottom:14px;">Every mathematical property below is machine-checked in core Lean 4 (no Mathlib, no <code>native_decide</code>, verified via <code>#print axioms</code>).</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Finding</th>
+                <th>Colombian Statute</th>
+                <th>What Lean 4 Proves</th>
+                <th>Module</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>ET Art. 241 <code>1,700 UVT</code> Micro-Cliff</strong></td>
+                <td>Estatuto Tributario Art. 241 (Ley 2010/2019)</td>
+                <td>Rounding <code>115.90 → 116 UVT</code> creates a <code>1,028%</code> marginal tax spike at <code>1,700.01 UVT</code> (<code>-0.0928 UVT</code> net drop, dead zone <code>[1700.01, 1700.13] UVT</code>); rounding down at <code>8,670</code> &amp; <code>31,000 UVT</code> makes tax strictly decrease.</td>
+                <td><a href="https://github.com/cgarciae/lean-colombian-law/blob/main/CoLaw/EstatutoTributario.lean" target="_blank">EstatutoTributario.lean</a></td>
+              </tr>
+              <tr>
+                <td><strong>Ley 2381 Art. 20 — 5 Amplified FSP Cliffs</strong></td>
+                <td>Ley 2381 de 2024 Art. 20 (Reforma Pensional)</td>
+                <td>Whole-base FSP rates (<code>1.5%→3.0%</code>) create 5 strict net-pay drops at <code>4, 7, 11, 19</code> SMMLV and <code>20 SMMLV + $1</code>; crossing <code>11 SMMLV</code> drops net pay by <code>-7.7%</code> of 1 SMMLV instantly.</td>
+                <td><a href="https://github.com/cgarciae/lean-colombian-law/blob/main/CoLaw/ReformaPensional2381.lean" target="_blank">ReformaPensional2381.lean</a></td>
+              </tr>
+              <tr>
+                <td><strong>Ley 100 / Ley 797 — 6 Whole-Base FSP Cliffs</strong></td>
+                <td>Ley 100 Art. 27 &amp; Ley 797/2003 Art. 8</td>
+                <td>Every threshold (<code>4, 16, 17, 18, 19, 20 SMMLV</code>) strictly reduces net pay on a <code>+$1 COP</code> raise (<code>∀ smmlv ≥ 100</code>).</td>
+                <td><a href="https://github.com/cgarciae/lean-colombian-law/blob/main/CoLaw/SeguridadSocial.lean" target="_blank">SeguridadSocial.lean</a></td>
+              </tr>
+              <tr>
+                <td><strong>Auxilio de Transporte &amp; CST Art. 64 Cliffs</strong></td>
+                <td>Ley 15/1959 &amp; CST Art. 64 (Ley 789/2002)</td>
+                <td><code>2 SMMLV + $1</code> loses full Auxilio de Transporte; <code>10 SMMLV</code> drops indefinite-term severance across all tenures (<code>50%</code> dead zone in year 1: must reach <code>15 SMMLV</code> to recover).</td>
+                <td><a href="https://github.com/cgarciae/lean-colombian-law/blob/main/CoLaw/PrestacionesCst.lean" target="_blank">PrestacionesCst.lean</a></td>
+              </tr>
+              <tr>
+                <td><strong>Ley 2101 + Ley 2466 Compounded Labor Cost</strong></td>
+                <td>CST Arts. 160, 161, 179 (Leyes 2101/2021 &amp; 2466/2025)</td>
+                <td>Combining <code>48h→42h</code> (<code>8/7</code>) with Sunday surcharge <code>175%→200%</code> (<code>8/7</code>) scales hourly Sunday cost by exact <code>64/49 (+30.61%)</code>; Art. 6 causes a 2025→2026 productive-hour plateau (<code>42h = 42h</code>) for large employers.</td>
+                <td><a href="https://github.com/cgarciae/lean-colombian-law/blob/main/CoLaw/ReformaLaboral2466.lean" target="_blank">ReformaLaboral2466.lean</a></td>
+              </tr>
+              <tr>
+                <td><strong>Sentencia C-197/2023 &amp; Art. 75 Transition</strong></td>
+                <td>Ley 100 Art. 33 &amp; Ley 2381 Arts. 32, 36, 75</td>
+                <td>Exact <code>300</code>-week women's pension divergence (<code>1300→1000</code>), <code>850</code>-week child-credit floor (<code>max 450</code>-week reduction), and exact <code>150</code>-week transition gender band (<code>[750, 899]</code>).</td>
+                <td><a href="https://github.com/cgarciae/lean-colombian-law/blob/main/CoLaw/JurisprudenciaConstitucional.lean" target="_blank">JurisprudenciaConstitucional.lean</a></td>
+              </tr>
+              <tr>
+                <td><strong>CGP Art. 321 Appealability Cliff &amp; CPACA</strong></td>
+                <td>CGP Arts. 25/321, CPACA Arts. 14/83/164</td>
+                <td>Exact <code>40 SMMLV + $1</code> cliff unlocking <em>doble instancia</em> (appeal); strict Ley 1755 petition deadlines (<code>10 &lt; 15 &lt; 30</code> days, <code>2×</code> cap) and CPACA caducidad ordering.</td>
+                <td><a href="https://github.com/cgarciae/lean-colombian-law/blob/main/CoLaw/ProcesalCpacaCgp.lean" target="_blank">ProcesalCpacaCgp.lean</a></td>
+              </tr>
+              <tr>
+                <td><strong>Verified Before/After Legislative Patches</strong></td>
+                <td>All 5 Statutory Cliff Families</td>
+                <td>Universal monotonicity proofs showing continuous phase-outs, marginal brackets, and exact UVT offsets eliminate every proven cliff with zero dead zones.</td>
+                <td><a href="https://github.com/cgarciae/lean-colombian-law/blob/main/CoLaw/ParchesVerificados.lean" target="_blank">ParchesVerificados.lean</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Formal Lean 4 Proof Modules (<span id="mod-count">13</span> Modules)</h2>
+        <div class="mod-grid" id="mod-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: INTERACTIVE CLIFF SIMULATOR -->
+    <section id="tab-sim" class="tab-pane">
+      <div class="card">
+        <h2>Interactive Colombian Statutory Cliff Simulator</h2>
+        <p class="muted">Inspect exact discontinuities proven in Lean 4 and toggle the <strong>Lean-verified legislative patches</strong> (<code>CoLaw.ParchesVerificados</code>) to see every dead zone vanish.</p>
+
+        <div class="pill-bar" id="sim-pills">
+          <button class="pill active" data-sim="et241">ET Art. 241 (1,700 UVT Micro-Cliff)</button>
+          <button class="pill" data-sim="fsp2381">FSP Ley 2381/2024 (5 Amplified Cliffs)</button>
+          <button class="pill" data-sim="fsp797">FSP Ley 797/2003 (6 Cliffs)</button>
+          <button class="pill" data-sim="auxilio">Auxilio de Transporte (2 SMMLV Cliff)</button>
+          <button class="pill" data-sim="art64">CST Art. 64 (10 SMMLV Severance Cliff)</button>
+          <button class="pill" data-sim="labor">Ley 2101 + Ley 2466 Timeline (2022–2027)</button>
+        </div>
+
+        <div class="controls">
+          <label class="muted">SMMLV (COP):
+            <input type="number" id="inp-smmlv" value="1423500" step="10000" style="width:130px;margin-left:6px;" />
+          </label>
+          <label class="muted">Auxilio Transporte (COP):
+            <input type="number" id="inp-aux" value="200000" step="5000" style="width:115px;margin-left:6px;" />
+          </label>
+          <label class="switch">
+            <input type="checkbox" id="chk-patch" checked />
+            Overlay Verified Lean 4 Patch (green dashed)
+          </label>
+        </div>
+
+        <div class="sim-grid">
+          <div class="chart-box">
+            <h3 id="sim-title"></h3>
+            <p class="muted" id="sim-desc" style="margin-top:0;"></p>
+            <svg id="sim-svg" class="chart" viewBox="0 0 760 320" preserveAspectRatio="xMidYMid meet"></svg>
+          </div>
+          <div>
+            <div class="stat-box" id="sim-stats"></div>
+            <div class="stat-box">
+              <div style="font-weight:700;font-size:0.86rem;margin-bottom:6px;">Legend</div>
+              <div class="stat-row"><span><span style="color:#ef4444;">━━</span> Current Literal Statute</span><strong style="color:#fca5a5;">Has Cliff</strong></div>
+              <div class="stat-row"><span><span style="color:#10b981;">┄┄</span> Verified Lean 4 Patch</span><strong style="color:#6ee7b7;">Monotone</strong></div>
+              <div class="stat-row"><span><span style="color:#fcd116;">│</span> Statutory Threshold</span><strong style="color:#fde68a;">Discontinuity</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: STATUTE EXPLORER -->
+    <section id="tab-statutes" class="tab-pane">
+      <div class="card">
+        <h2>Compiled Colombian Statute Corpus</h2>
+        <div class="controls">
+          <input type="text" id="law-search" placeholder="Search by title or law ID (e.g. estatuto, penal, 2381, 2466)…" style="flex:1;min-width:260px;" />
+          <select id="law-sort">
+            <option value="arts">Sort by Articles (desc)</option>
+            <option value="in_refs">Sort by Incoming Citations (desc)</option>
+            <option value="faults">Sort by Audit Flags (desc)</option>
+            <option value="id">Sort by ID (A–Z)</option>
+          </select>
+        </div>
+        <div class="pill-bar" id="cat-pills"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Statute</th>
+                <th>Category</th>
+                <th class="num">Articles</th>
+                <th class="num">Repealed</th>
+                <th class="num">In Refs</th>
+                <th class="num">Flags</th>
+                <th>Links</th>
+              </tr>
+            </thead>
+            <tbody id="law-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: STRUCTURAL & CITATION AUDIT -->
+    <section id="tab-faults" class="tab-pane">
+      <div class="card">
+        <h2>Kernel-Certified Structural &amp; Citation Audit (<code>faults/*.csv</code>)</h2>
+        <p class="muted">Every row below is certified by the Lean 4 kernel inside <code>CoLaw.Gen.L_*</code> (<code>scan_eq</code>, <code>dups_complete_eq</code>, <code>unresolved_absent</code>, <code>duplicates_sound</code>). Note that Level-1 flags include both enacted legislative defects and Secretaría del Senado transcription/hyperlinking artifacts.</p>
+        <div class="pill-bar" id="fault-pills"></div>
+        <div class="controls">
+          <input type="text" id="fault-search" placeholder="Filter by citing law, target law, or article number…" style="flex:1;min-width:260px;" />
+          <span class="muted" id="fault-showing"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead id="fault-thead"></thead>
+            <tbody id="fault-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: PRE-PUBLICATION BILL LINTER -->
+    <section id="tab-linter" class="tab-pane">
+      <div class="card">
+        <h2>Pre-Publication Legislative Bill Linter (Live Across All 426 Statutes)</h2>
+        <p class="muted">Simulate repealing one or more active Colombian articles without conforming amendments and immediately discover every intra-law and cross-law citation that would break before promulgation.</p>
+
+        <div class="pill-bar" id="linter-presets">
+          <span class="muted" style="align-self:center;margin-right:4px;">Presets:</span>
+          <button class="pill" data-law="estatuto-tributario" data-art="241">ET Art. 241 (Renta PN)</button>
+          <button class="pill" data-law="codigo-sustantivo-trabajo" data-art="64">CST Art. 64 (Indemnización)</button>
+          <button class="pill" data-law="constitucion-politica-1991" data-art="86">Constitución Art. 86 (Tutela)</button>
+          <button class="pill" data-law="codigo-civil" data-art="1502">Código Civil Art. 1502</button>
+          <button class="pill" data-law="ley-0100-1993" data-art="33">Ley 100 Art. 33 (Pensión)</button>
+          <button class="pill" data-law="cpaca" data-art="14">CPACA Art. 14 (Petición)</button>
+        </div>
+
+        <div class="controls">
+          <select id="lint-law" style="min-width:290px;"></select>
+          <select id="lint-art" style="min-width:140px;"></select>
+          <button class="btn btn-primary" id="lint-add">+ Add Repeal to Bill</button>
+          <button class="btn" id="lint-clear">Clear Bill</button>
+        </div>
+
+        <div class="lint-ops" id="lint-ops"></div>
+        <div id="lint-summary" class="muted" style="margin-bottom:12px;"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Scope</th>
+                <th>Citing Statute</th>
+                <th>Citing Article</th>
+                <th>Broken Target</th>
+              </tr>
+            </thead>
+            <tbody id="lint-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Not legal, tax, or labor advice. Structural metadata dedicated to the public domain (CC0 1.0); Lean 4 code &amp; tools licensed under MIT.
+    Source: <a href="http://www.secretariasenado.gov.co/senado/basedoc/arbol/1000.html" target="_blank">Secretaría del Senado de la República de Colombia</a>.
+    Inspired by <a href="https://github.com/CoyStan/lean-mexican-law" target="_blank">CoyStan/lean-mexican-law</a>.
+  </footer>
+
+  <script>
+    const REPO = "https://github.com/cgarciae/lean-colombian-law";
+    let DATA = null;
+    let activeCat = "all";
+    let activeFaultKind = "repealed_numerales";
+    let activeSim = "et241";
+    let billOps = [
+      { law: "estatuto-tributario", art: "241" },
+      { law: "codigo-sustantivo-trabajo", art: "64" }
+    ];
+
+    const fmt = (n) => Number(n).toLocaleString("en-US");
+    const fmtCOP = (n) => "$" + Math.round(n).toLocaleString("en-US") + " COP";
+
+    // Tab switching
+    document.querySelectorAll("#main-tabs button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#main-tabs button").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+        if (btn.dataset.tab === "sim") renderSim();
+      });
+    });
+
+    function renderOverview() {
+      const s = DATA.summary;
+      const totalFaults = Object.values(DATA.faults).reduce((a, b) => a + b.length, 0);
+      document.getElementById("tab-law-count").textContent = fmt(s.laws);
+      document.getElementById("tab-fault-count").textContent = fmt(totalFaults);
+
+      const kpis = [
+        { val: fmt(s.laws), lbl: "Compiled Colombian Statutes", sub: "100% Codes, Estatutarias, Orgánicas, ALs & 2024–26" },
+        { val: fmt(s.articles), lbl: "Permanent Articles (+ " + fmt(s.transitorios) + " trans.)", sub: fmt(s.numerales) + " numerales · " + fmt(s.paragrafos) + " parágrafos" },
+        { val: fmt(s.references), lbl: "Kernel-Verified Citations", sub: fmt(s.intra_law_references) + " intra-law · " + fmt(s.cross_law_references) + " cross-law" },
+        { val: DATA.modules.length, lbl: "Formal Lean 4 Proof Modules", sub: DATA.modules.reduce((a, m) => a + m.theorems, 0) + " headline theorems · 0 sorry" },
+        { val: fmt(s.repealed_articles), lbl: "Repealed / Inexequible Arts.", sub: fmt(s.repealed_targets) + " active citations to repealed targets" },
+        { val: fmt(s.laws + DATA.modules.length), lbl: "Total Lean 4 Modules", sub: "Core Lean 4.36.0 · zero Mathlib" }
+      ];
+      document.getElementById("kpi-grid").innerHTML = kpis.map((k) =>
+        `<div class="kpi"><div class="val">${k.val}</div><div class="lbl">${k.lbl}</div><div class="sub">${k.sub}</div></div>`
+      ).join("");
+
+      document.getElementById("mod-count").textContent = DATA.modules.length;
+      document.getElementById("mod-grid").innerHTML = DATA.modules.map((m) => `
+        <div class="mod-card">
+          <div>
+            <div class="mod-head">
+              <code>${m.name}</code>
+              <span class="badge badge-gold">${m.theorems} theorems</span>
+            </div>
+            <div style="font-size:0.82rem;font-weight:600;margin:6px 0 4px;">${m.scope}</div>
+            <p>${m.summary}</p>
+          </div>
+          <a href="${REPO}/blob/main/${m.file}" target="_blank" rel="noopener">Inspect ${m.file} →</a>
+        </div>
+      `).join("");
+    }
+
+    // SVG Chart Helper
+    function drawChart(svgId, series, opts) {
+      const svg = document.getElementById(svgId);
+      const W = 760, H = 320, padL = 74, padR = 24, padT = 22, padB = 42;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const allPts = series.flatMap((s) => s.pts);
+      const xMin = opts.xMin ?? Math.min(...allPts.map((p) => p[0]));
+      const xMax = opts.xMax ?? Math.max(...allPts.map((p) => p[0]));
+      let yMin = opts.yMin ?? Math.min(...allPts.map((p) => p[1]));
+      let yMax = opts.yMax ?? Math.max(...allPts.map((p) => p[1]));
+      if (yMin === yMax) { yMin -= 1; yMax += 1; }
+      const yPad = (yMax - yMin) * 0.08;
+      yMin -= yPad; yMax += yPad;
+
+      const sx = (x) => padL + ((x - xMin) / (xMax - xMin)) * plotW;
+      const sy = (y) => padT + plotH - ((y - yMin) / (yMax - yMin)) * plotH;
+
+      let out = "";
+      // Grid lines
+      for (let i = 0; i <= 4; i++) {
+        const yv = yMin + (i / 4) * (yMax - yMin);
+        const yy = sy(yv);
+        out += `<line x1="${padL}" y1="${yy}" x2="${W - padR}" y2="${yy}" stroke="#223055" stroke-width="1"/>`;
+        out += `<text x="${padL - 8}" y="${yy + 4}" text-anchor="end" fill="#93a3c7" font-size="11" font-family="monospace">${opts.yFmt(yv)}</text>`;
+      }
+      for (let i = 0; i <= 5; i++) {
+        const xv = xMin + (i / 5) * (xMax - xMin);
+        const xx = sx(xv);
+        out += `<line x1="${xx}" y1="${padT}" x2="${xx}" y2="${H - padB}" stroke="#1a2545" stroke-width="1"/>`;
+        out += `<text x="${xx}" y="${H - padB + 18}" text-anchor="middle" fill="#93a3c7" font-size="11" font-family="monospace">${opts.xFmt(xv)}</text>`;
+      }
+      // Threshold markers
+      (opts.vlines || []).forEach((v) => {
+        const xx = sx(v.x);
+        out += `<line x1="${xx}" y1="${padT}" x2="${xx}" y2="${H - padB}" stroke="#fcd116" stroke-dasharray="4 4" stroke-width="1.3" opacity="0.8"/>`;
+        out += `<text x="${xx + 4}" y="${padT + 14}" fill="#fde68a" font-size="10.5" font-family="monospace">${v.label}</text>`;
+      });
+      // Series polylines
+      series.forEach((s) => {
+        const d = s.pts.map((p, idx) => `${idx === 0 ? "M" : "L"}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join(" ");
+        out += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2.5}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ""}/>`;
+      });
+      // Axis labels
+      out += `<text x="${padL + plotW / 2}" y="${H - 6}" text-anchor="middle" fill="#93a3c7" font-size="12">${opts.xLabel}</text>`;
+      svg.innerHTML = out;
+    }
+
+    function renderSim() {
+      const smmlv = Math.max(100000, Number(document.getElementById("inp-smmlv").value) || 1423500);
+      const aux = Math.max(10000, Number(document.getElementById("inp-aux").value) || 200000);
+      const showPatch = document.getElementById("chk-patch").checked;
+      const titleEl = document.getElementById("sim-title");
+      const descEl = document.getElementById("sim-desc");
+      const statsEl = document.getElementById("sim-stats");
+
+      if (activeSim === "et241") {
+        titleEl.textContent = "Estatuto Tributario Art. 241 — 1,700 UVT Rounding Micro-Cliff";
+        descEl.textContent = "Net after-tax income (UVT) around the 1,700 UVT bracket boundary. Rounding 115.90 → 116 UVT creates a 1,028% marginal tax jump.";
+        const taxCur = (u) => u <= 1700 ? 0.19 * (u - 1090) : 0.28 * (u - 1700) + 116;
+        const taxPat = (u) => u <= 1700 ? 0.19 * (u - 1090) : 0.28 * (u - 1700) + 115.9;
+        const ptsCur = [], ptsPat = [];
+        for (let i = 0; i <= 60; i++) {
+          const u = 1699.80 + i * 0.01;
+          ptsCur.push([u, u - taxCur(u)]);
+          ptsPat.push([u, u - taxPat(u)]);
+        }
+        const series = [{ pts: ptsCur, color: "#ef4444", width: 2.8 }];
+        if (showPatch) series.push({ pts: ptsPat, color: "#10b981", width: 2.5, dash: "6 4" });
+        drawChart("sim-svg", series, {
+          xLabel: "Taxable Income (UVT)",
+          xFmt: (x) => x.toFixed(2),
+          yFmt: (y) => y.toFixed(2),
+          vlines: [{ x: 1700, label: "1700 UVT" }]
+        });
+        statsEl.innerHTML = `
+          <div style="font-weight:700;margin-bottom:6px;">Proven Metrics (EstatutoTributario.lean)</div>
+          <div class="stat-row"><span>Net at 1,700.00 UVT</span><strong>1,584.1000 UVT</strong></div>
+          <div class="stat-row"><span>Net at 1,700.01 UVT</span><strong style="color:#fca5a5;">1,584.0072 UVT</strong></div>
+          <div class="stat-row"><span>Instant Net Drop</span><strong style="color:#fca5a5;">-0.0928 UVT</strong></div>
+          <div class="stat-row"><span>Effective Marginal Rate</span><strong style="color:#fca5a5;">1,028%</strong></div>
+          <div class="stat-row"><span>Dead Zone</span><strong>[1700.01, 1700.13] UVT</strong></div>
+          <div class="stat-row"><span>Verified Patch Offset</span><strong style="color:#6ee7b7;">115.90 UVT (exact)</strong></div>
+        `;
+      } else if (activeSim === "fsp2381") {
+        titleEl.textContent = "Ley 2381 de 2024 Art. 20 — 5 Amplified FSP Whole-Base Cliffs";
+        descEl.textContent = "Net pay minus baseline (0% FSP) across 3–22 SMMLV. Whole-base jumps at 4, 7, 11, 19 and >20 SMMLV create steep take-home drops.";
+        const rate = (m) => m < 4 ? 0 : m < 7 ? 0.015 : m < 11 ? 0.018 : m < 19 ? 0.025 : m <= 20 ? 0.028 : 0.03;
+        const marg = (m) => {
+          const sl = (a, b) => Math.max(0, Math.min(m, b) - a);
+          return 0.015 * sl(4, 7) + 0.018 * sl(7, 11) + 0.025 * sl(11, 19) + 0.028 * sl(19, 20) + 0.03 * sl(20, 25);
+        };
+        const ptsCur = [], ptsPat = [];
+        for (let m = 3.5; m <= 21.5; m += 0.05) {
+          ptsCur.push([m, (m - rate(m) * m) * smmlv / 1e6]);
+          ptsPat.push([m, (m - marg(m)) * smmlv / 1e6]);
+        }
+        const series = [{ pts: ptsCur, color: "#ef4444", width: 2.6 }];
+        if (showPatch) series.push({ pts: ptsPat, color: "#10b981", width: 2.4, dash: "6 4" });
+        drawChart("sim-svg", series, {
+          xLabel: "Monthly Salary / IBC (SMMLV)",
+          xFmt: (x) => x.toFixed(0) + " SM",
+          yFmt: (y) => "$" + y.toFixed(1) + "M",
+          vlines: [4, 7, 11, 19, 20].map((x) => ({ x, label: x + " SM" }))
+        });
+        statsEl.innerHTML = `
+          <div style="font-weight:700;margin-bottom:6px;">Proven Cliffs (ReformaPensional2381.lean)</div>
+          <div class="stat-row"><span>4 SMMLV (0%→1.5%)</span><strong style="color:#fca5a5;">-${fmtCOP(0.06 * smmlv)}</strong></div>
+          <div class="stat-row"><span>7 SMMLV (1.5%→1.8%)</span><strong style="color:#fca5a5;">-${fmtCOP(0.021 * smmlv)}</strong></div>
+          <div class="stat-row"><span>11 SMMLV (1.8%→2.5%)</span><strong style="color:#fca5a5;">-${fmtCOP(0.077 * smmlv)}</strong></div>
+          <div class="stat-row"><span>19 SMMLV (2.5%→2.8%)</span><strong style="color:#fca5a5;">-${fmtCOP(0.057 * smmlv)}</strong></div>
+          <div class="stat-row"><span>&gt;20 SMMLV (2.8%→3.0%)</span><strong style="color:#fca5a5;">-${fmtCOP(0.04 * smmlv)}</strong></div>
+          <div class="stat-row"><span>Verified Patch</span><strong style="color:#6ee7b7;">Marginal brackets (0 cliffs)</strong></div>
+        `;
+      } else if (activeSim === "fsp797") {
+        titleEl.textContent = "Ley 100 Art. 27 / Ley 797 de 2003 — 6 Whole-Base FSP Cliffs";
+        descEl.textContent = "Net pay after FSP zoomed around the 4 SMMLV entry cliff (0% → 1.0% on entire IBC) and upper thresholds (16–20 SMMLV).";
+        const rate = (m) => m < 4 ? 0 : m < 16 ? 0.01 : m < 17 ? 0.012 : m < 18 ? 0.014 : m < 19 ? 0.016 : m < 20 ? 0.018 : 0.02;
+        const marg = (m) => {
+          const sl = (a, b) => Math.max(0, Math.min(m, b) - a);
+          return 0.01 * sl(4, 16) + 0.012 * sl(16, 17) + 0.014 * sl(17, 18) + 0.016 * sl(18, 19) + 0.018 * sl(19, 20) + 0.02 * sl(20, 25);
+        };
+        const ptsCur = [], ptsPat = [];
+        for (let m = 3.85; m <= 4.15; m += 0.002) {
+          ptsCur.push([m, (m - rate(m) * m) * smmlv / 1e6]);
+          ptsPat.push([m, (m - marg(m)) * smmlv / 1e6]);
+        }
+        const series = [{ pts: ptsCur, color: "#ef4444", width: 2.8 }];
+        if (showPatch) series.push({ pts: ptsPat, color: "#10b981", width: 2.4, dash: "6 4" });
+        drawChart("sim-svg", series, {
+          xLabel: "Monthly Salary around 4 SMMLV (SMMLV)",
+          xFmt: (x) => x.toFixed(2) + " SM",
+          yFmt: (y) => "$" + y.toFixed(2) + "M",
+          vlines: [{ x: 4, label: "4 SMMLV" }]
+        });
+        statsEl.innerHTML = `
+          <div style="font-weight:700;margin-bottom:6px;">Proven Cliffs (SeguridadSocial.lean)</div>
+          <div class="stat-row"><span>4 SMMLV Drop</span><strong style="color:#fca5a5;">-${fmtCOP(0.04 * smmlv)}</strong></div>
+          <div class="stat-row"><span>16 SMMLV Drop</span><strong style="color:#fca5a5;">-${fmtCOP(0.032 * smmlv)}</strong></div>
+          <div class="stat-row"><span>17–20 SMMLV Drops</span><strong style="color:#fca5a5;">4 more cliffs</strong></div>
+          <div class="stat-row"><span>Dead Zone at 4 SMMLV</span><strong>+${fmtCOP(0.04 * smmlv / 0.99)}</strong></div>
+          <div class="stat-row"><span>Verified Patch</span><strong style="color:#6ee7b7;">Marginal FSP (∀ s₁&lt;s₂)</strong></div>
+        `;
+      } else if (activeSim === "auxilio") {
+        titleEl.textContent = "Auxilio de Transporte — 2 SMMLV Payroll Cliff (Ley 15/1959)";
+        descEl.textContent = "Total monthly cash (Salary + Auxilio de Transporte). Earning $1 COP above 2 SMMLV eliminates the entire transport subsidy.";
+        const t = 2 * smmlv;
+        const ptsCur = [], ptsPat = [];
+        for (let s = t - 250000; s <= t + aux * 2.5; s += 5000) {
+          ptsCur.push([s / 1e6, (s + (s <= t ? aux : 0)) / 1e6]);
+          const pAux = s <= t ? aux : Math.max(0, aux - (s - t) / 2);
+          ptsPat.push([s / 1e6, (s + pAux) / 1e6]);
+        }
+        const series = [{ pts: ptsCur, color: "#ef4444", width: 2.8 }];
+        if (showPatch) series.push({ pts: ptsPat, color: "#10b981", width: 2.5, dash: "6 4" });
+        drawChart("sim-svg", series, {
+          xLabel: "Base Monthly Salary (Million COP)",
+          xFmt: (x) => "$" + x.toFixed(2) + "M",
+          yFmt: (y) => "$" + y.toFixed(2) + "M",
+          vlines: [{ x: t / 1e6, label: "2 SMMLV" }]
+        });
+        statsEl.innerHTML = `
+          <div style="font-weight:700;margin-bottom:6px;">Proven Cliff (PrestacionesCst.lean)</div>
+          <div class="stat-row"><span>Threshold (2 SMMLV)</span><strong>${fmtCOP(t)}</strong></div>
+          <div class="stat-row"><span>Cash at 2 SMMLV</span><strong>${fmtCOP(t + aux)}</strong></div>
+          <div class="stat-row"><span>Cash at 2 SMMLV + $1</span><strong style="color:#fca5a5;">${fmtCOP(t + 1)}</strong></div>
+          <div class="stat-row"><span>Instant Net Drop</span><strong style="color:#fca5a5;">-${fmtCOP(aux - 1)}</strong></div>
+          <div class="stat-row"><span>Dead Zone Width</span><strong>${fmtCOP(aux)}</strong></div>
+          <div class="stat-row"><span>Verified Patch</span><strong style="color:#6ee7b7;">50% Linear Phase-Out</strong></div>
+        `;
+      } else if (activeSim === "art64") {
+        titleEl.textContent = "CST Art. 64 — 10 SMMLV Severance Cliff & 50% Year-1 Dead Zone";
+        descEl.textContent = "Year-1 indefinite-term severance without just cause (Ley 789/2002 Art. 28): drops from 30 days (<10 SMMLV) to 20 days (≥10 SMMLV).";
+        const ptsCur = [], ptsPat = [];
+        for (let m = 7; m <= 16.5; m += 0.05) {
+          const s = m * smmlv;
+          const sevCur = m < 10 ? s : (s * 20) / 30;
+          const base = Math.min(s, 10 * smmlv), exc = s - base;
+          const sevPat = base + (exc * 20) / 30;
+          ptsCur.push([m, sevCur / 1e6]);
+          ptsPat.push([m, sevPat / 1e6]);
+        }
+        const series = [{ pts: ptsCur, color: "#ef4444", width: 2.8 }];
+        if (showPatch) series.push({ pts: ptsPat, color: "#10b981", width: 2.5, dash: "6 4" });
+        drawChart("sim-svg", series, {
+          xLabel: "Monthly Salary (SMMLV)",
+          xFmt: (x) => x.toFixed(0) + " SM",
+          yFmt: (y) => "$" + y.toFixed(1) + "M",
+          vlines: [{ x: 10, label: "10 SMMLV" }, { x: 15, label: "15 SMMLV (recovery)" }]
+        });
+        statsEl.innerHTML = `
+          <div style="font-weight:700;margin-bottom:6px;">Proven Cliff (PrestacionesCst.lean)</div>
+          <div class="stat-row"><span>Year-1 Severance at 9.999 SM</span><strong>${fmtCOP(10 * smmlv)}</strong></div>
+          <div class="stat-row"><span>Year-1 Severance at 10.00 SM</span><strong style="color:#fca5a5;">${fmtCOP((10 * smmlv * 20) / 30)}</strong></div>
+          <div class="stat-row"><span>Instant Drop (-33.3%)</span><strong style="color:#fca5a5;">-${fmtCOP((10 * smmlv * 10) / 30)}</strong></div>
+          <div class="stat-row"><span>Year-1 Recovery Salary</span><strong>15 SMMLV (+50% raise!)</strong></div>
+          <div class="stat-row"><span>Verified Patch</span><strong style="color:#6ee7b7;">Marginal slice formula</strong></div>
+        `;
+      } else {
+        titleEl.textContent = "Ley 2101/2021 + Ley 2466/2025 — Compounded Hourly Sunday Cost (2022–2027)";
+        descEl.textContent = "Index (2022 = 100) of hourly ordinary pay (blue/green) vs hourly Sunday pay (red) combining 48h→42h and 75%→100% surcharge.";
+        const yrs = [2022, 2023, 2024, 2025, 2026, 2027];
+        const hrs = [48, 47, 46, 44, 42, 42];
+        const sun = [175, 175, 175, 180, 190, 200];
+        const ptsSun = yrs.map((y, i) => [y, 100 * (sun[i] / hrs[i]) / (175 / 48)]);
+        const ptsOrd = yrs.map((y, i) => [y, 100 * (48 / hrs[i])]);
+        drawChart("sim-svg", [
+          { pts: ptsSun, color: "#ef4444", width: 3 },
+          { pts: ptsOrd, color: "#10b981", width: 2.5, dash: "6 4" }
+        ], {
+          xLabel: "Year (Effective July)",
+          xFmt: (x) => Math.round(x).toString(),
+          yFmt: (y) => y.toFixed(0),
+          vlines: [{ x: 2025, label: "Ley 2466" }, { x: 2026, label: "42h cap" }]
+        });
+        statsEl.innerHTML = `
+          <div style="font-weight:700;margin-bottom:6px;">Exact Ratios (JornadaLey2101 &amp; ReformaLaboral2466)</div>
+          <div class="stat-row"><span>Ordinary Hourly Wage (48→42h)</span><strong style="color:#6ee7b7;">8/7 (+14.29%)</strong></div>
+          <div class="stat-row"><span>Sunday Pay Ratio (175→200%)</span><strong>8/7 (+14.29%)</strong></div>
+          <div class="stat-row"><span>Compounded Sunday Cost</span><strong style="color:#fca5a5;">64/49 (+30.61%)</strong></div>
+          <div class="stat-row"><span>Night Shift Window (Art. 160)</span><strong>21:00 → 19:00 (+2h)</strong></div>
+          <div class="stat-row"><span>Large Employer Plateau (Art. 6)</span><strong>42h (2025) = 42h (2026)</strong></div>
+        `;
+      }
+    }
+
+    document.querySelectorAll("#sim-pills button").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll("#sim-pills button").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        activeSim = b.dataset.sim;
+        renderSim();
+      });
+    });
+    ["inp-smmlv", "inp-aux", "chk-patch"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", renderSim);
+    });
+
+    // TAB 3: STATUTE EXPLORER
+    function initStatutes() {
+      const cats = ["all", ...Array.from(new Set(DATA.laws.map((l) => l.cat))).sort()];
+      document.getElementById("cat-pills").innerHTML = cats.map((c) => {
+        const cnt = c === "all" ? DATA.laws.length : DATA.laws.filter((l) => l.cat === c).length;
+        return `<button class="pill ${c === "all" ? "active" : ""}" data-cat="${c}">${c} (${cnt})</button>`;
+      }).join("");
+      document.querySelectorAll("#cat-pills button").forEach((b) => {
+        b.addEventListener("click", () => {
+          document.querySelectorAll("#cat-pills button").forEach((x) => x.classList.remove("active"));
+          b.classList.add("active");
+          activeCat = b.dataset.cat;
+          renderStatutes();
+        });
+      });
+      document.getElementById("law-search").addEventListener("input", renderStatutes);
+      document.getElementById("law-sort").addEventListener("change", renderStatutes);
+      renderStatutes();
+    }
+
+    function renderStatutes() {
+      const q = document.getElementById("law-search").value.trim().toLowerCase();
+      const sortKey = document.getElementById("law-sort").value;
+      let rows = DATA.laws.filter((l) =>
+        (activeCat === "all" || l.cat === activeCat) &&
+        (!q || l.id.includes(q) || l.title.toLowerCase().includes(q))
+      );
+      rows.sort((a, b) => sortKey === "id" ? a.id.localeCompare(b.id) : b[sortKey] - a[sortKey]);
+
+      document.getElementById("law-tbody").innerHTML = rows.map((l) => `
+        <tr>
+          <td>
+            <div style="font-weight:600;">${l.title}</div>
+            <div style="font-family:var(--mono);font-size:0.75rem;color:var(--muted);">${l.id}</div>
+          </td>
+          <td><span class="badge">${l.cat}</span></td>
+          <td class="num">${fmt(l.arts)}</td>
+          <td class="num">${l.rep ? `<span style="color:#fca5a5;">${fmt(l.rep)}</span>` : "0"}</td>
+          <td class="num">${fmt(l.in_refs)}</td>
+          <td class="num">${l.faults ? `<span class="badge badge-red">${l.faults}</span>` : `<span class="badge badge-green">0</span>`}</td>
+          <td style="white-space:nowrap;">
+            <a href="${REPO}/blob/main/${l.mod}" target="_blank" style="color:#93c5fd;margin-right:10px;text-decoration:none;font-weight:600;">Lean 4</a>
+            <a href="${l.url}" target="_blank" style="color:var(--gold);text-decoration:none;font-weight:600;">Senado</a>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    // TAB 4: STRUCTURAL AUDIT
+    function initFaults() {
+      const labels = {
+        repealed_numerales: "Repealed Numerales",
+        missing_numerales: "Missing Numerales",
+        duplicate_keys: "Duplicate Keys",
+        repealed_targets: "Repealed Targets",
+        unresolved: "Unresolved Citations"
+      };
+      document.getElementById("fault-pills").innerHTML = Object.entries(labels).map(([k, lbl]) =>
+        `<button class="pill ${k === activeFaultKind ? "active" : ""}" data-fk="${k}">${lbl} (${DATA.faults[k].length})</button>`
+      ).join("");
+      document.querySelectorAll("#fault-pills button").forEach((b) => {
+        b.addEventListener("click", () => {
+          document.querySelectorAll("#fault-pills button").forEach((x) => x.classList.remove("active"));
+          b.classList.add("active");
+          activeFaultKind = b.dataset.fk;
+          renderFaults();
+        });
+      });
+      document.getElementById("fault-search").addEventListener("input", renderFaults);
+      renderFaults();
+    }
+
+    function renderFaults() {
+      const q = document.getElementById("fault-search").value.trim().toLowerCase();
+      const rows = DATA.faults[activeFaultKind] || [];
+      const filtered = rows.filter((r) => !q || Object.values(r).some((v) => String(v).toLowerCase().includes(q)));
+      document.getElementById("fault-showing").textContent = `Showing ${Math.min(filtered.length, 250)} of ${filtered.length} rows`;
+
+      const thead = document.getElementById("fault-thead");
+      const tbody = document.getElementById("fault-tbody");
+      if (activeFaultKind === "duplicate_keys") {
+        thead.innerHTML = `<tr><th>Statute</th><th>Duplicate Article Key</th><th>First Position</th><th>Duplicate Position</th></tr>`;
+        tbody.innerHTML = filtered.slice(0, 250).map((r) => `
+          <tr>
+            <td><code>${r.law_id}</code></td>
+            <td><span class="badge badge-gold">Art. ${r.article_key}</span></td>
+            <td class="num">${r.first_position} (${r.first_unit_id})</td>
+            <td class="num">${r.position} (${r.unit_id})</td>
+          </tr>
+        `).join("");
+      } else {
+        const extraCol = activeFaultKind === "repealed_numerales" ? "Cited Repealed Numeral" : activeFaultKind === "missing_numerales" ? "Cited Missing Numeral" : "";
+        thead.innerHTML = `<tr><th>Citing Statute</th><th>Citing Art.</th><th>Target Statute</th><th>Cited Art.</th>${extraCol ? `<th>${extraCol}</th>` : ""}</tr>`;
+        tbody.innerHTML = filtered.slice(0, 250).map((r) => `
+          <tr>
+            <td><code>${r.law_id}</code></td>
+            <td class="num">Art. ${r.source_article_key}</td>
+            <td><code>${r.target_law_id}</code></td>
+            <td><span class="badge badge-red">Art. ${r.cited_key}</span></td>
+            ${extraCol ? `<td><code>num. ${r.cited_numeral}</code></td>` : ""}
+          </tr>
+        `).join("");
+      }
+    }
+
+    // TAB 5: PRE-PUBLICATION BILL LINTER
+    function initLinter() {
+      const lawSel = document.getElementById("lint-law");
+      const artSel = document.getElementById("lint-art");
+      const citLaws = Object.keys(DATA.citation_index).sort();
+      lawSel.innerHTML = citLaws.map((id) => {
+        const l = DATA.laws.find((x) => x.id === id);
+        return `<option value="${id}">${id} (${Object.keys(DATA.citation_index[id]).length} cited arts)</option>`;
+      }).join("");
+
+      function populateArts() {
+        const arts = Object.keys(DATA.citation_index[lawSel.value] || {}).sort((a, b) => (parseInt(a) || 99999) - (parseInt(b) || 99999) || a.localeCompare(b));
+        artSel.innerHTML = arts.map((a) => `<option value="${a}">Art. ${a} (${DATA.citation_index[lawSel.value][a].length} refs)</option>`).join("");
+      }
+      lawSel.addEventListener("change", populateArts);
+      populateArts();
+
+      document.getElementById("lint-add").addEventListener("click", () => {
+        const law = lawSel.value, art = artSel.value;
+        if (law && art && !billOps.some((o) => o.law === law && o.art === art)) {
+          billOps.push({ law, art });
+          renderLinter();
+        }
+      });
+      document.getElementById("lint-clear").addEventListener("click", () => { billOps = []; renderLinter(); });
+
+      document.querySelectorAll("#linter-presets button").forEach((b) => {
+        b.addEventListener("click", () => {
+          billOps = [{ law: b.dataset.law, art: b.dataset.art }];
+          renderLinter();
+        });
+      });
+      renderLinter();
+    }
+
+    function renderLinter() {
+      document.getElementById("lint-ops").innerHTML = billOps.map((o, idx) => `
+        <span class="op-chip">REPEAL ${o.law} Art. ${o.art} <button onclick="removeOp(${idx})">×</button></span>
+      `).join("");
+
+      const broken = [];
+      billOps.forEach((o) => {
+        const sites = (DATA.citation_index[o.law] && DATA.citation_index[o.law][o.art]) || [];
+        sites.forEach(([citingLaw, citingArt]) => {
+          broken.push({ citingLaw, citingArt, targetLaw: o.law, targetArt: o.art, cross: citingLaw !== o.law });
+        });
+      });
+      const crossCount = broken.filter((b) => b.cross).length;
+      const affected = new Set(broken.map((b) => b.citingLaw)).size;
+      document.getElementById("lint-summary").innerHTML =
+        `Simulated bill has <strong>${billOps.length}</strong> repeal operation(s) → <strong style="color:${broken.length ? '#fca5a5' : '#6ee7b7'};">${broken.length} newly broken citation(s)</strong> (${crossCount} cross-law across ${affected} statutes).`;
+
+      document.getElementById("lint-tbody").innerHTML = broken.length
+        ? broken.map((b) => `
+            <tr>
+              <td><span class="badge ${b.cross ? "badge-red" : "badge-gold"}">${b.cross ? "CROSS-LAW" : "INTRA-LAW"}</span></td>
+              <td><code>${b.citingLaw}</code></td>
+              <td>Art. ${b.citingArt}</td>
+              <td><code>${b.targetLaw}</code> Art. ${b.targetArt}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="4" class="muted" style="text-align:center;padding:24px;">No broken citations for the current simulated bill.</td></tr>`;
+    }
+    window.removeOp = (idx) => { billOps.splice(idx, 1); renderLinter(); };
+
+    // Boot
+    fetch("site-data.json")
+      .then((r) => r.json())
+      .then((json) => {
+        DATA = json;
+        renderOverview();
+        renderSim();
+        initStatutes();
+        initFaults();
+        initLinter();
+      })
+      .catch((err) => {
+        document.getElementById("kpi-grid").innerHTML = `<div class="card">Failed to load site-data.json: ${err}</div>`;
+      });
+  </script>
+</body>
+</html>

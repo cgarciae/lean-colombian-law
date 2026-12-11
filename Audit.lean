@@ -5,6 +5,10 @@ import CoLaw.PrestacionesCst
 import CoLaw.SeguridadSocial
 import CoLaw.EstatutoTributario
 import CoLaw.ConstitucionAuditoria
+import CoLaw.ReformaPensional2381
+import CoLaw.ReformaLaboral2466
+import CoLaw.ProcesalCpacaCgp
+import CoLaw.JurisprudenciaConstitucional
 import CoLaw.ParchesVerificados
 import CoLaw.BillLinter
 
@@ -71,14 +75,47 @@ three standard axioms (`propext`, `Classical.choice`, `Quot.sound`) appears.
 #print axioms CoLaw.ConstitucionAuditoria.acto_legislativo_senate_108_escalation
 #print axioms CoLaw.ConstitucionAuditoria.simple_majority_strictly_exceeds_quarter
 
--- 8. Formally verified Before/After legislative patches
+-- 8. Ley 2381 de 2024 (Reforma Pensional: 2.3 SMMLV pillar, 5 FSP cliffs, women's weeks)
+#print axioms CoLaw.ReformaPensional2381.pillar_conservation
+#print axioms CoLaw.ReformaPensional2381.accai_activates_above_2_3_smmlv
+#print axioms CoLaw.ReformaPensional2381.art20_contribution_split
+#print axioms CoLaw.ReformaPensional2381.fsp2381_five_cliffs_universal
+#print axioms CoLaw.ReformaPensional2381.fsp2381_11smmlv_massive_drop
+#print axioms CoLaw.ReformaPensional2381.women_weeks_monotone
+#print axioms CoLaw.ReformaPensional2381.women_weeks_convergence_2036
+
+-- 9. Ley 2466 de 2025 (Reforma Laboral: CST Art. 160 night shift & Art. 179 Sunday surcharge)
+#print axioms CoLaw.ReformaLaboral2466.art160_night_window_expansion
+#print axioms CoLaw.ReformaLaboral2466.art160_reclassified_hours
+#print axioms CoLaw.ReformaLaboral2466.evening_shift_night_hours_triple
+#print axioms CoLaw.ReformaLaboral2466.sunday_surcharge_monotone
+#print axioms CoLaw.ReformaLaboral2466.sunday_surcharge_convergence_2027
+#print axioms CoLaw.ReformaLaboral2466.compounded_ley2101_ley2466_sunday_cost
+#print axioms CoLaw.ReformaLaboral2466.compounded_sunday_night_cost
+
+-- 10. CGP Art. 25/321 Quantía & Appealability Cliff, Ley 1755 Petitions & CPACA Caducidad
+#print axioms CoLaw.ProcesalCpacaCgp.cuantia_exact_partition
+#print axioms CoLaw.ProcesalCpacaCgp.cgp_appealability_cliff
+#print axioms CoLaw.ProcesalCpacaCgp.appealability_monotone
+#print axioms CoLaw.ProcesalCpacaCgp.petition_deadline_hierarchy
+#print axioms CoLaw.ProcesalCpacaCgp.cpaca_timeline_ordering
+
+-- 11. Corte Constitucional Jurisprudence Divergences (Level 3.5: C-197/2023, Art. 36, Art. 75)
+#print axioms CoLaw.JurisprudenciaConstitucional.c197_2023_divergence_300_weeks
+#print axioms CoLaw.JurisprudenciaConstitucional.art36_child_credit_floor
+#print axioms CoLaw.JurisprudenciaConstitucional.max_women_reduction_450_weeks
+#print axioms CoLaw.JurisprudenciaConstitucional.art75_transition_gender_band
+#print axioms CoLaw.JurisprudenciaConstitucional.art75_one_week_cliffs
+
+-- 12. Formally verified Before/After legislative patches
 #print axioms CoLaw.ParchesVerificados.auxilio_patch_eliminates_cliff
 #print axioms CoLaw.ParchesVerificados.fsp_marginal_eliminates_all_six_cliffs
+#print axioms CoLaw.ParchesVerificados.fsp2381_marginal_eliminates_all_five_cliffs
 #print axioms CoLaw.ParchesVerificados.art241_patch_tax_monotone
 #print axioms CoLaw.ParchesVerificados.art241_patch_no_jump_error
 #print axioms CoLaw.ParchesVerificados.art64_patch_eliminates_cliff
 
--- 9. Pre-publication legislative bill linter
+-- 13. Pre-publication legislative bill linter
 #print axioms CoLaw.BillLinter.lintBill_empty_id
 #print axioms CoLaw.BillLinter.replay_et_art191_207_2_breakage
 #print axioms CoLaw.BillLinter.replay_ley142_cco457_breakage

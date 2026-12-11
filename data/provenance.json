@@ -1,12 +1,13 @@
 {
   "source": "Secretaría del Senado de la República de Colombia (Avance Jurídico basedoc)",
   "base_url": "http://www.secretariasenado.gov.co/senado/basedoc/",
-  "scraped_at_utc": "2026-12-11T02:48:55Z",
-  "statutes_scraped": 67,
-  "total_pages": 545,
-  "total_articles": 19178,
-  "total_transitorios": 134,
-  "total_references": 6088,
-  "intra_law_references": 3054,
-  "cross_law_references": 3034
+  "scraped_at_utc": "2026-12-11T05:56:12Z",
+  "years_crawled": "2024-2026",
+  "statutes_scraped": 426,
+  "total_pages": 946,
+  "total_articles": 24924,
+  "total_transitorios": 147,
+  "total_references": 7868,
+  "intra_law_references": 3321,
+  "cross_law_references": 4547
 }

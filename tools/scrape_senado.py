@@ -3,6 +3,16 @@
 Scrape and structurally parse official Colombian national legislation from the
 Secretaría del Senado de la República (http://www.secretariasenado.gov.co/senado/basedoc/).
 
+Crawls:
+  - Curated core corpus (1991 Constitution, active National Codes, National Estatutos,
+    and landmark 1992-2026 laws with canonical slugs)
+  - 100% of Active Códigos y Estatutos Nacionales (arbol/7831.html)
+  - 100% of Leyes Estatutarias (arbol/7640.html)
+  - 100% of Leyes Orgánicas (arbol/7729.html)
+  - 100% of Actos Legislativos — constitutional reforms (arbol/16380.html)
+  - 100% of National Laws enacted in configurable years (default: 2024-2026;
+    pass --years 1992-2026 to crawl the full chronological archive)
+
 Outputs ONLY structural metadata & citation graphs (no redistribution of editorial notes):
   - data/laws.csv
   - data/units.csv
@@ -10,7 +20,7 @@ Outputs ONLY structural metadata & citation graphs (no redistribution of editori
   - data/provenance.json
 
 Usage:
-  python3 tools/scrape_senado.py [--workers 8]
+  python3 tools/scrape_senado.py [--workers 12] [--years 2024-2026]
 Standard library only. Caches raw HTML locally under cache_html/ (gitignored).
 """
 import argparse
@@ -27,14 +37,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 BASE_URL = "http://www.secretariasenado.gov.co/senado/basedoc/"
+ARBOL_URL = BASE_URL + "arbol/"
 ROOT = Path(__file__).resolve().parent.parent
 CACHE_DIR = ROOT / "cache_html"
 DATA_DIR = ROOT / "data"
 
-# Core Colombian national legislation corpus: Constitution, active National Codes,
-# National Statutes (Estatutos), and landmark organic/statutory/social/tax laws.
-# Tuple: (law_id, filename_stem, short_title, category)
-CATALOG = [
+# Canonical core corpus with clean human-readable law_ids.
+# Crawled statutes whose stem is already here keep these canonical IDs & titles.
+CORE_CATALOG = [
     # Constitutional & Organic
     ("constitucion-politica-1991", "constitucion_politica_1991", "Constitución Política de Colombia (1991)", "constitucion"),
     ("decreto-2591-1991", "decreto_2591_1991", "Decreto 2591 de 1991 (Acción de Tutela)", "constitucional"),
@@ -111,8 +121,6 @@ CATALOG = [
     ("ley-1341-2009", "ley_1341_2009", "Ley 1341 de 2009 (Ley TIC)", "ley"),
 ]
 
-STEM_TO_LAW_ID = {stem: law_id for law_id, stem, _, _ in CATALOG}
-
 
 def strip_accents(s: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
@@ -124,13 +132,12 @@ def slug(s: str) -> str:
     return s[:48]
 
 
-def fetch_cached(filename: str) -> str:
+def fetch_url_cached(url: str, cache_name: str) -> str:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    p = CACHE_DIR / filename
+    p = CACHE_DIR / cache_name
     if p.exists():
         return p.read_text("utf-8", errors="replace")
-    url = BASE_URL + filename
-    req = urllib.request.Request(url, headers={"User-Agent": "lean-colombian-law/0.1 (structural parser)"})
+    req = urllib.request.Request(url, headers={"User-Agent": "lean-colombian-law/0.2 (structural parser)"})
     for attempt in range(3):
         try:
             with urllib.request.urlopen(req, timeout=20) as r:
@@ -142,6 +149,110 @@ def fetch_cached(filename: str) -> str:
                 raise RuntimeError(f"Failed fetching {url}: {exc}") from exc
             time.sleep(0.5 * (attempt + 1))
     raise RuntimeError(f"Unreachable: {url}")
+
+
+def fetch_cached(filename: str) -> str:
+    return fetch_url_cached(BASE_URL + filename, filename)
+
+
+def fetch_arbol(page: str) -> str:
+    return fetch_url_cached(ARBOL_URL + page, f"_arbol_{page}")
+
+
+def extract_arbol_docs(page: str) -> list[tuple[str, str]]:
+    """Return list of (stem, raw_title) linked from an arbol/ index page."""
+    h = fetch_arbol(page)
+    out = []
+    for href, txt in re.findall(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', h, re.S | re.I):
+        if href.startswith("../") and href.endswith(".html"):
+            stem = href[3:-5]
+            if "_pr" in stem:
+                continue
+            title = re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", " ", txt))).strip()
+            out.append((stem, title))
+    return out
+
+
+def clean_title(stem: str, raw_title: str) -> str:
+    t = re.sub(r"\s+", " ", raw_title).strip()
+    if len(t) > 120:
+        t = t[:117].rstrip() + "..."
+    return t or stem.replace("_", " ").title()
+
+
+def stem_to_law_id(stem: str) -> str:
+    s = strip_accents(stem).lower().replace("_", "-")
+    s = re.sub(r"[^a-z0-9\-]+", "-", s)
+    s = re.sub(r"-+", "-", s).strip("-")
+    return s
+
+
+def discover_catalog(years_range: tuple[int, int] | None, include_extra: bool) -> list[tuple[str, str, str, str]]:
+    """Build deduplicated catalog of (law_id, stem, short_title, category)."""
+    by_stem: dict[str, tuple[str, str, str, str]] = {}
+    used_ids: set[str] = set()
+
+    def add(law_id: str, stem: str, title: str, category: str):
+        if stem in by_stem:
+            return
+        if law_id in used_ids:
+            law_id = stem_to_law_id(stem)
+        if law_id in used_ids:
+            return
+        used_ids.add(law_id)
+        by_stem[stem] = (law_id, stem, title, category)
+
+    for entry in CORE_CATALOG:
+        add(*entry)
+
+    if not include_extra:
+        return list(by_stem.values())
+
+    print("Crawling Secretaría del Senado catalog trees...")
+
+    # 1. All active Codes & Estatutos (arbol/7831.html)
+    for stem, title in extract_arbol_docs("7831.html"):
+        if " - D - " in title or " - I - " in title:
+            continue
+        cat = "estatuto" if "estatuto" in title.lower() else "codigo"
+        add(stem_to_law_id(stem), stem, clean_title(stem, title), cat)
+
+    # 2. All Leyes Estatutarias (arbol/7640.html)
+    for stem, title in extract_arbol_docs("7640.html"):
+        if " - D - " in title or " - I - " in title:
+            continue
+        add(stem_to_law_id(stem), stem, clean_title(stem, title), "estatutaria")
+
+    # 3. All Leyes Orgánicas (arbol/7729.html)
+    for stem, title in extract_arbol_docs("7729.html"):
+        if " - D - " in title or " - I - " in title:
+            continue
+        add(stem_to_law_id(stem), stem, clean_title(stem, title), "organica")
+
+    # 4. All Actos Legislativos (constitutional amendments under arbol/16380.html)
+    h_al = fetch_arbol("16380.html")
+    al_year_pages = re.findall(r'<a[^>]+href="(\d+\.html)"[^>]*>(\d{4})</a>', h_al, re.I)
+    for yp, yr in al_year_pages:
+        for stem, title in extract_arbol_docs(yp):
+            if " - I - " in title or " - D - " in title:
+                continue
+            add(stem_to_law_id(stem), stem, clean_title(stem, title), "acto-legislativo")
+
+    # 5. Chronological national laws for selected years (arbol/1183.html)
+    if years_range is not None:
+        y_lo, y_hi = years_range
+        h_1183 = fetch_arbol("1183.html")
+        yr_links = re.findall(r'<a[^>]+href="(\d+\.html)"[^>]*>LEYES\s+(\d{4})[^<]*</a>', h_1183, re.I)
+        for yp, yr_str in yr_links:
+            yr = int(yr_str)
+            if y_lo <= yr <= y_hi:
+                for stem, title in extract_arbol_docs(yp):
+                    if " - D - " in title or " - I - " in title:
+                        continue
+                    add(stem_to_law_id(stem), stem, clean_title(stem, title), "ley")
+
+    print(f"  Discovered {len(by_stem)} unique active statutes.")
+    return list(by_stem.values())
 
 
 def download_statute(stem: str) -> list[str]:
@@ -203,30 +314,23 @@ def norm_target_key(raw_anchor: str) -> str:
 
 
 def clean_html_for_body(page_html: str) -> str:
-    # Restrict to document body between <!--Inicio documento--> and <!--Fin documento--> if present
     m_start = re.search(r"<!--\s*Inicio documento\s*-->", page_html, re.I)
     if m_start:
         page_html = page_html[m_start.end():]
     m_end = re.search(r"<!--\s*Fin documento\s*-->", page_html, re.I)
     if m_end:
         page_html = page_html[:m_end.start()]
-    # Remove scripts, styles, editorial collapsible boxes
     page_html = re.sub(r"<script[^>]*>.*?</script>", "", page_html, flags=re.S | re.I)
     page_html = re.sub(r"<style[^>]*>.*?</style>", "", page_html, flags=re.S | re.I)
     page_html = re.sub(r'<div[^>]*>\s*<a[^>]*class="caja_vja_encabezado[^"]*"[^>]*>.*?</a>\s*</div>', "", page_html, flags=re.S | re.I)
     page_html = re.sub(r'<table[^>]*class="caja_vja_[^"]*"[^>]*>.*?</table>', "", page_html, flags=re.S | re.I)
-    # Remove "Anterior / Siguiente" navigation paragraphs and up-arrow anchors
     page_html = re.sub(r'<p[^>]*>\s*<a[^>]*class="?antsig"?[^>]*>.*?</a>.*?</p>', "", page_html, flags=re.S | re.I)
     page_html = re.sub(r'<a[^>]*title="Ir al inicio"[^>]*>.*?</a>', "", page_html, flags=re.S | re.I)
     return page_html
 
 
 def strip_editorial_brackets(text_or_html: str) -> str:
-    """Remove Avance Jurídico editorial bracket notes `<Artículo modificado por ...>`."""
-    # In HTML, editorial brackets appear as &lt;...&gt;
-    cleaned = re.sub(r"&lt;[^&]*(?:&(?!(?:gt|lt);)[^&]*)*&gt;", " ", text_or_html)
-    # Also remove literal <...> editorial notes after unescaping if needed
-    return cleaned
+    return re.sub(r"&lt;[^&]*(?:&(?!(?:gt|lt);)[^&]*)*&gt;", " ", text_or_html)
 
 
 def extract_edition(first_page: str) -> str:
@@ -238,7 +342,6 @@ def extract_edition(first_page: str) -> str:
     return ""
 
 
-# Match structural headings or article anchors inside <p> blocks
 P_RE = re.compile(r"<p\b([^>]*)>(.*?)</p>", re.S | re.I)
 ANCHOR_RE = re.compile(r'<a\b[^>]*\bname="([^"]+)"[^>]*>(.*?)</a>', re.S | re.I)
 HREF_RE = re.compile(r'<a\b[^>]*\bhref="([^"]+)"[^>]*>(.*?)</a>', re.S | re.I)
@@ -246,10 +349,7 @@ HIER_RE = re.compile(
     r"^\s*(LIBRO|T[IÍ]TULO|CAP[IÍ]TULO|SECCI[OÓ]N)\s+([A-Z0-9IVXLCDMÁÉÍÓÚÑ\-]+(?:\s+(?:PRELIMINAR|[UÚ]NICO|PRIMERO|SEGUNDO|TERCERO|CUARTO|QUINTO|SEXTO|S[EÉ]PTIMO|OCTAVO|NOVENO|D[EÉ]CIMO|BIS))?)",
     re.I,
 )
-ART_HEAD_RE = re.compile(
-    r"^\s*ART[IÍ]CULO\b",
-    re.I,
-)
+ART_HEAD_RE = re.compile(r"^\s*ART[IÍ]CULO\b", re.I)
 REPEALED_NOTE_RE = re.compile(
     r"<\s*Art[ií]culo\s+(?:declarado\s+)?(?:derogado|inexequible|subrogado|sustituido|suprimido|retirado)",
     re.I,
@@ -264,15 +364,13 @@ PARAGRAFO_START_RE = re.compile(
     r"^\s*PAR[AÁ]GRAFO(?:\s+(TRANSITORIO(?:\s+\d+)?|\d+[oº°]?|[UÚ]NICO|PRIMERO|SEGUNDO|TERCERO|CUARTO|QUINTO))?\.?",
     re.I,
 )
-
-# Regex for numeral context right before a link: e.g. "numeral 3 del artículo "
 BEFORE_LINK_NUM_RE = re.compile(
     r"numeral(?:es)?\s+([\d,\syoº°]+?)\s+del\s+art[ií]culo\s*$",
     re.I,
 )
 
 
-def parse_statute(law_id: str, stem: str, short_title: str, category: str, pages: list[str]):
+def parse_statute(law_id: str, stem: str, short_title: str, category: str, pages: list[str], stem_to_law_id_map: dict[str, str]):
     edition = extract_edition(pages[0])
     combined_html = "\n".join(clean_html_for_body(p) for p in pages)
 
@@ -298,14 +396,12 @@ def parse_statute(law_id: str, stem: str, short_title: str, category: str, pages
             anchor_name = htmllib.unescape(am.group(1)).strip()
             anchor_text = re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", " ", am.group(2)))).strip()
 
-            # Check if this is an article start
             if ART_HEAD_RE.match(anchor_text) or (
                 re.match(r"^\d+(?:-\d+)?(?:[a-z])?$", anchor_name, re.I)
                 and ART_HEAD_RE.match(plain_full)
             ):
                 flush_unit()
                 kind, key = norm_article_key(anchor_name, anchor_text)
-                # Body after the anchor
                 after_anchor = inner[am.end():]
                 cur = {
                     "law_id": law_id,
@@ -321,7 +417,6 @@ def parse_statute(law_id: str, stem: str, short_title: str, category: str, pages
                 }
                 continue
 
-            # Check if this is a structural hierarchy heading
             hm = HIER_RE.match(anchor_text) or HIER_RE.match(plain_full)
             if hm and ("centrado" in attrs.lower() or anchor_name.lower().startswith("nivel")):
                 lvl = strip_accents(hm.group(1)).lower()
@@ -342,7 +437,6 @@ def parse_statute(law_id: str, stem: str, short_title: str, category: str, pages
                     hierarchy["section_id"] = f"seccion:{val}"
                 continue
 
-        # Even without anchor, centered hierarchy headings
         if "centrado" in attrs.lower():
             hm = HIER_RE.match(plain_full)
             if hm:
@@ -369,7 +463,6 @@ def parse_statute(law_id: str, stem: str, short_title: str, category: str, pages
 
     flush_unit()
 
-    # Post-process each unit to extract repealed status, numerales, literales, paragrafos, and refs
     unit_rows = []
     ref_rows = []
     ordinals = {"article": 0, "transitory": 0}
@@ -381,7 +474,6 @@ def parse_statute(law_id: str, stem: str, short_title: str, category: str, pages
         unit_id = f"{'art' if kind == 'article' else 'tr'}_{ordinal}_{u['article_key']}"
 
         raw_pars = u["paragraphs_html"]
-        # Decode full plain paragraphs (with editorial notes) and substantive paragraphs (without editorial notes)
         full_pars = []
         subst_pars_html = []
         subst_pars_plain = []
@@ -390,7 +482,6 @@ def parse_statute(law_id: str, stem: str, short_title: str, category: str, pages
             full_pars.append(fp)
             sh = strip_editorial_brackets(ph)
             sp = re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", " ", sh))).strip()
-            # Also strip any remaining <...> editorial note spans in plain text
             sp_clean = re.sub(r"<[^>]{5,}>", " ", sp)
             sp_clean = re.sub(r"\s+", " ", sp_clean).strip()
             subst_pars_html.append(sh)
@@ -399,14 +490,13 @@ def parse_statute(law_id: str, stem: str, short_title: str, category: str, pages
         combined_full = " ".join(full_pars).strip()
         combined_subst = " ".join(subst_pars_plain).strip()
 
-        # Repealed / Inexequible detection:
-        # An article is repealed iff it has a repealed/inexequible editorial marker AND
-        # has no meaningful active body text left (<= 15 chars, e.g., stray punctuation).
         has_rep_marker = bool(REPEALED_NOTE_RE.search(combined_full))
-        # Also catch inline "<Derogado>" or "DEROGADO." standalone
         if not has_rep_marker and re.match(r"^(?:DEROGADO|INEXEQUIBLE|SUBROGADO)\b\.?$", combined_subst, re.I):
             has_rep_marker = True
-        is_repealed = has_rep_marker and (len(combined_subst) <= 20 or re.match(r"^(?:DEROGADO|INEXEQUIBLE|SUBROGADO)\b\.?$", combined_subst, re.I) is not None)
+        is_repealed = has_rep_marker and (
+            len(combined_subst) <= 20
+            or re.match(r"^(?:DEROGADO|INEXEQUIBLE|SUBROGADO)\b\.?$", combined_subst, re.I) is not None
+        )
 
         numerales = []
         repealed_numerales = []
@@ -417,7 +507,6 @@ def parse_statute(law_id: str, stem: str, short_title: str, category: str, pages
         for fp, sp in zip(full_pars, subst_pars_plain):
             if sp:
                 active_incisos += 1
-            # Check repealed numeral first
             m_rnum = NUMERAL_REPEALED_RE.match(fp)
             if m_rnum and len(sp) <= 15:
                 num = m_rnum.group(1) or m_rnum.group(2)
@@ -459,40 +548,33 @@ def parse_statute(law_id: str, stem: str, short_title: str, category: str, pages
             "section_id": u["section_id"],
         })
 
-        # Extract substantive citations ONLY from active (non-repealed) articles
         if not is_repealed:
             seen_in_unit = set()
             pos_in_unit = 0
             for sh in subst_pars_html:
-                # Extract hyperlinked citations inside substantive text
                 for hm in HREF_RE.finditer(sh):
                     href = hm.group(1).strip()
-                    link_text = re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", "", hm.group(2)))).strip()
                     if not href or href.startswith("javascript:") or "#" not in href:
                         continue
                     file_part, frag = href.split("#", 1)
                     if not frag or frag.lower() in ("top", "inicio") or frag.lower().startswith("nivel"):
                         continue
-                    # Resolve target law stem
                     if file_part == "":
                         target_stem = stem
                     else:
-                        # Strip directory and _prNNN.html
                         fname = file_part.rsplit("/", 1)[-1]
                         if not fname.endswith(".html"):
                             continue
                         target_stem = re.sub(r"_pr\d{3}$", "", fname[:-5])
-                    if target_stem not in STEM_TO_LAW_ID:
+                    if target_stem not in stem_to_law_id_map:
                         continue
-                    target_law_id = STEM_TO_LAW_ID[target_stem]
+                    target_law_id = stem_to_law_id_map[target_stem]
                     cited_key = norm_target_key(frag)
                     if not cited_key or cited_key == "0" or not re.match(r"^[1-9]", cited_key):
                         continue
-                    # Skip self-reference to exact same article when trivial
                     if target_law_id == law_id and cited_key == u["article_key"]:
                         continue
 
-                    # Check if preceded by "numeral(es) X del artículo"
                     before_plain = re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", " ", sh[:hm.start()])))
                     cited_nums = []
                     m_bn = BEFORE_LINK_NUM_RE.search(before_plain[-80:])
@@ -530,14 +612,29 @@ def parse_statute(law_id: str, stem: str, short_title: str, category: str, pages
     return law_row, unit_rows, ref_rows
 
 
+def parse_years(raw: str) -> tuple[int, int] | None:
+    if not raw or raw.lower() == "none":
+        return None
+    if "-" in raw:
+        a, b = raw.split("-", 1)
+        return int(a), int(b)
+    y = int(raw)
+    return y, y
+
+
 def main():
     parser = argparse.ArgumentParser(description="Scrape Colombian statutes from Secretaría del Senado")
-    parser.add_argument("--workers", type=int, default=8, help="Concurrent HTTP fetch workers")
+    parser.add_argument("--workers", type=int, default=12, help="Concurrent HTTP fetch workers")
+    parser.add_argument("--years", type=str, default="2024-2026", help="Chronological years to crawl (e.g. 2024-2026, 1992-2026, or none)")
+    parser.add_argument("--core-only", action="store_true", help="Only scrape the curated 67-statute core catalog")
     args = parser.parse_args()
 
     t0 = time.time()
-    print(f"Downloading {len(CATALOG)} Colombian national statutes from Secretaría del Senado...")
+    years_range = parse_years(args.years)
+    catalog = discover_catalog(years_range, include_extra=not args.core_only)
+    stem_to_law_id_map = {stem: law_id for law_id, stem, _, _ in catalog}
 
+    print(f"Downloading {len(catalog)} Colombian national statutes from Secretaría del Senado...")
     pages_by_law = {}
     errors = []
 
@@ -547,7 +644,7 @@ def main():
         return law_id, pages
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as ex:
-        futs = {ex.submit(worker, entry): entry for entry in CATALOG}
+        futs = {ex.submit(worker, entry): entry for entry in catalog}
         done = 0
         for fut in concurrent.futures.as_completed(futs):
             entry = futs[fut]
@@ -555,28 +652,36 @@ def main():
             try:
                 law_id, pages = fut.result()
                 pages_by_law[law_id] = pages
-                if done % 10 == 0 or done == len(CATALOG):
-                    print(f"  [{done}/{len(CATALOG)}] fetched {law_id} ({len(pages)} pages)")
+                if done % 50 == 0 or done == len(catalog):
+                    print(f"  [{done}/{len(catalog)}] fetched {law_id} ({len(pages)} pages)")
             except Exception as exc:
                 errors.append((entry[0], str(exc)))
-                print(f"  ERROR {entry[0]}: {exc}", file=sys.stderr)
 
     if errors:
-        print(f"WARNING: {len(errors)} statutes failed to download: {errors}", file=sys.stderr)
+        print(f"Note: {len(errors)} statutes skipped due to HTTP errors (first 5: {errors[:5]})", file=sys.stderr)
 
+    # Filter stem map to only successfully downloaded statutes with >= 1 article
     print("Parsing structural AST and citations...")
     law_rows = []
     all_units = []
     all_refs = []
 
-    for entry in CATALOG:
+    # First pass: parse units to identify statutes with at least 1 article
+    parsed_cache = []
+    for entry in catalog:
         law_id, stem, short_title, category = entry
         if law_id not in pages_by_law:
             continue
-        lrow, urows, rrows = parse_statute(law_id, stem, short_title, category, pages_by_law[law_id])
+        lrow, urows, rrows = parse_statute(law_id, stem, short_title, category, pages_by_law[law_id], stem_to_law_id_map)
+        if lrow["articles_count"] == 0 and lrow["transitorios_count"] == 0:
+            continue
+        parsed_cache.append((lrow, urows, rrows))
+
+    valid_law_ids = {lrow["law_id"] for lrow, _, _ in parsed_cache}
+    for lrow, urows, rrows in parsed_cache:
         law_rows.append(lrow)
         all_units.extend(urows)
-        all_refs.extend(rrows)
+        all_refs.extend(r for r in rrows if r["target_law_id"] in valid_law_ids)
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -606,6 +711,7 @@ def main():
         "source": "Secretaría del Senado de la República de Colombia (Avance Jurídico basedoc)",
         "base_url": BASE_URL,
         "scraped_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "years_crawled": args.years,
         "statutes_scraped": len(law_rows),
         "total_pages": sum(r["pages_count"] for r in law_rows),
         "total_articles": sum(r["articles_count"] for r in law_rows),
