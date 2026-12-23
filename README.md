@@ -15,9 +15,9 @@ Inspired by [`CoyStan/lean-mexican-law`](https://github.com/CoyStan/lean-mexican
 | Metric | Value | Source |
 | --- | --- | --- |
 | **Statutes compiled in Lean 4** | **426** national statutes (1991 Constitution, **100%** of active National Codes & *Estatutos*, **100%** of *Leyes Estatutarias*, **100%** of *Leyes Orgánicas*, **100%** of *Actos Legislativos*, **100%** of 2024–2026 National Laws, plus landmark 1992–2023 statutes) | [data/laws.csv](data/laws.csv) |
-| **Structural units & AST** | **24,924** permanent articles (`21,963` with `Libro/Título/Capítulo/Sección` AST paths), **147** transitorios, **17,899** numerales, **6,519** literales, **7,506** parágrafos, **1,518** repealed/inexequible articles | [data/units.csv](data/units.csv) |
+| **Structural units & AST** | **24,940** permanent articles (`21,979` with `Libro/Título/Capítulo/Sección` AST paths), **147** transitorios, **17,902** numerales, **6,549** literales, **7,506** parágrafos, **1,700** repealed/inexequible articles | [data/units.csv](data/units.csv) |
 | **Kernel-verified citations** | **7,868** (**3,321** intra-law + **4,547** cross-law) + **582** numeral-level checks | [data/references.csv](data/references.csv) |
-| **Structural audit flags** | **336** repealed/inexequible targets · **30** repealed numerales · **20** missing numerales · **115** duplicate article keys · **104** unresolved targets | [faults/](faults/) |
+| **Structural audit flags** | **389** repealed/inexequible targets · **30** repealed numerales · **20** missing numerales · **115** duplicate article keys · **93** unresolved targets | [faults/](faults/) |
 | **Formal proof modules** | **13** core, statutory, jurisprudence, procedural, linter & patch modules (**74 audited headline theorems**) + **426** per-statute modules (**439 total**) | [CoLaw/](CoLaw/) |
 | **Official data source** | Secretaría del Senado de la República de Colombia (`secretariasenado.gov.co/senado/basedoc/`, updated Nov 30, 2026 / *Diario Oficial* 53.698) | [data/provenance.json](data/provenance.json) |
 

@@ -1,21 +1,21 @@
 {
-  "articles": 24924,
+  "articles": 24940,
   "cross_law_references": 4547,
   "distinct_sections": 2638,
   "duplicate_keys": 115,
   "intra_law_references": 3321,
   "laws": 426,
-  "literales": 6519,
+  "literales": 6549,
   "missing_numeral_targets": 20,
   "numeral_checks": 582,
-  "numerales": 17899,
+  "numerales": 17902,
   "paragrafos": 7506,
   "references": 7868,
-  "repealed_articles": 1518,
+  "repealed_articles": 1700,
   "repealed_numeral_targets": 30,
   "repealed_numerales_defined": 99,
-  "repealed_targets": 336,
+  "repealed_targets": 389,
   "transitorios": 147,
-  "units_with_hierarchy": 21963,
-  "unresolved": 104
+  "units_with_hierarchy": 21979,
+  "unresolved": 93
 }

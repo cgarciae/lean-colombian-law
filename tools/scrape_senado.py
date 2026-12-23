@@ -396,9 +396,12 @@ def parse_statute(law_id: str, stem: str, short_title: str, category: str, pages
             anchor_name = htmllib.unescape(am.group(1)).strip()
             anchor_text = re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", " ", am.group(2)))).strip()
 
+            # Some headings open the anchor mid-word (<a name="868">A</a>RTICULO 868),
+            # so also match the heading with its tags removed, not spaced out.
+            unspaced = htmllib.unescape(re.sub(r"<[^>]+>", "", inner))
             if ART_HEAD_RE.match(anchor_text) or (
                 re.match(r"^\d+(?:-\d+)?(?:[a-z])?$", anchor_name, re.I)
-                and ART_HEAD_RE.match(plain_full)
+                and (ART_HEAD_RE.match(plain_full) or ART_HEAD_RE.match(unspaced))
             ):
                 flush_unit()
                 kind, key = norm_article_key(anchor_name, anchor_text)
@@ -414,6 +417,7 @@ def parse_statute(law_id: str, stem: str, short_title: str, category: str, pages
                     "chapter_id": hierarchy["chapter_id"],
                     "section_id": hierarchy["section_id"],
                     "paragraphs_html": [after_anchor],
+                    "paragraphs_centered": [False],
                 }
                 continue
 
@@ -460,6 +464,7 @@ def parse_statute(law_id: str, stem: str, short_title: str, category: str, pages
 
         if cur is not None:
             cur["paragraphs_html"].append(inner)
+            cur["paragraphs_centered"].append("centrado" in attrs.lower())
 
     flush_unit()
 
@@ -488,7 +493,15 @@ def parse_statute(law_id: str, stem: str, short_title: str, category: str, pages
             subst_pars_plain.append(sp_clean)
 
         combined_full = " ".join(full_pars).strip()
-        combined_subst = " ".join(subst_pars_plain).strip()
+        # Centered paragraphs after a repealed article are the headings of the next
+        # section, not text left in force, so they can't count against the repeal.
+        own_text = [sp for sp, centered in zip(subst_pars_plain, u["paragraphs_centered"]) if not centered]
+        # A title can run past its anchor (ET art. 126). What precedes the repeal
+        # note in the heading paragraph is that title.
+        note = REPEALED_NOTE_RE.search(full_pars[0])
+        if note:
+            own_text[0] = re.sub(r"<[^>]{5,}>", " ", full_pars[0][note.start():])
+        combined_subst = re.sub(r"\s+", " ", " ".join(own_text)).strip()
 
         has_rep_marker = bool(REPEALED_NOTE_RE.search(combined_full))
         if not has_rep_marker and re.match(r"^(?:DEROGADO|INEXEQUIBLE|SUBROGADO)\b\.?$", combined_subst, re.I):

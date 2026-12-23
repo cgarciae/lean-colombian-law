@@ -1,6 +1,6 @@
 # Findings — Colombian Law in Lean 4
 
-Machine-checked findings across **426 Colombian national statutes** (`24,924` permanent articles, `147` transitory articles, `7,868` substantive citations) and **13 formal Lean 4 proof modules** (**74 audited headline theorems**, core Lean `4.36.0`, zero Mathlib, zero `sorry`, zero `native_decide`, standard axioms only).
+Machine-checked findings across **426 Colombian national statutes** (`24,940` permanent articles, `147` transitory articles, `7,868` substantive citations) and **13 formal Lean 4 proof modules** (**74 audited headline theorems**, core Lean `4.36.0`, zero Mathlib, zero `sorry`, zero `native_decide`, standard axioms only).
 
 > **Interactive Explorer & Cliff Simulator:** https://cgarciae.github.io/lean-colombian-law/
 
@@ -26,7 +26,7 @@ Machine-checked findings across **426 Colombian national statutes** (`24,924` pe
 
 Generated deterministically in [faults/](faults/) and kernel-verified across all 426 modules in [CoLaw/Gen/](CoLaw/Gen/):
 
-- **Repealed / Inexequible Target Citations (`336` hits in [faults/repealed_targets.csv](faults/repealed_targets.csv))**:
+- **Repealed / Inexequible Target Citations (`389` hits in [faults/repealed_targets.csv](faults/repealed_targets.csv))**:
   Active statutory articles across the compiled corpus still referencing repealed or *inexequible* articles.
 - **Repealed Numeral Citations (`30` hits in [faults/repealed_numerales.csv](faults/repealed_numerales.csv))**:
   - `Estatuto Tributario` Art. 191 cites **repealed numerales `1, 2, 3`** of `Estatuto Tributario` Art. 207-2.
@@ -36,7 +36,7 @@ Generated deterministically in [faults/](faults/) and kernel-verified across all
   - `Código Penal` (Ley 599/2000) **Art. 104** (*Circunstancias de agravación del homicidio*, as amended by Ley 2197/2022 Art. 8) resets its numeral sequence after numeral `7` back to `1, 2, 3, 4, 5` instead of `8, 9, 10, 11, 12` in the Secretaría del Senado text — stranding `Código Penal` Art. 104B (*feminicidio agravado*) and `Código de Procedimiento Penal` Art. 35 citing numerales `8, 9, 10`.
 - **Duplicate Article Keys (`115` hits in [faults/duplicate_keys.csv](faults/duplicate_keys.csv))**:
   - Includes genuine statutory duplicate article keys in the `Estatuto Tributario` enacted across separate tax reforms: **`485-1`**, **`512-22`**, and **`623-2`**.
-- **Unresolved Citations (`104` hits in [faults/unresolved.csv](faults/unresolved.csv))**:
+- **Unresolved Citations (`93` hits in [faults/unresolved.csv](faults/unresolved.csv))**:
   - Includes source-hyperlinking defects in Secretaría del Senado where `Código de Procedimiento Penal` (Ley 906/2004) Art. 314 links `"C.P."` to `constitucion_politica_1991.html#397` / `#404` / `#104-a` (which belong to the *Código Penal*, as the Constitution has only 380 permanent articles).
 
 > **Note on verification layers:** Level-1 flags in `faults/*.csv` certify exact structural mismatches in the compiled dataset; human legal audit distinguishes enacted legislative drafting defects from database transcription/hyperlinking artifacts. Always consult the official *Diario Oficial* and *Corte Constitucional* rulings.

@@ -11,7 +11,7 @@ def articles_0 : List CoLaw.Unit := [{ key := "1", repealed := false, numerales 
 def articles : List CoLaw.Unit := articles_0
 def transitorios : List CoLaw.Unit := ([] : List CoLaw.Unit)
 def law : Law := { id := "ley-2101-2021", edition := "30 de noviembre de 2026 - (Diario Oficial No. 53.698 - 22 de noviembre de 2026)", sections := ([] : List String), articles := articles, transitorios := transitorios }
-def refs_0 : List CoLaw.Ref := [{ pos := 1, site := "ley-2101-2021/art_2_3", citedKey := "2" }, { pos := 2, site := "codigo-sustantivo-trabajo/art_163_161", citedKey := "3" }, { pos := 2, site := "ley-2101-2021/art_4_5", citedKey := "3" }, { pos := 2, site := "ley-2101-2021/art_5_6", citedKey := "3" }, { pos := 2, site := "ley-2466-2025/art_10_11", citedKey := "3" }]
+def refs_0 : List CoLaw.Ref := [{ pos := 1, site := "ley-2101-2021/art_2_3", citedKey := "2" }, { pos := 2, site := "codigo-sustantivo-trabajo/art_164_161", citedKey := "3" }, { pos := 2, site := "ley-2101-2021/art_4_5", citedKey := "3" }, { pos := 2, site := "ley-2101-2021/art_5_6", citedKey := "3" }, { pos := 2, site := "ley-2466-2025/art_10_11", citedKey := "3" }]
 def refs : List CoLaw.Ref := refs_0
 def trie_0 : ByteTrie := (ByteTrie.node (some 0) [])
 def trie_1 : ByteTrie := (ByteTrie.node (some 1) [])
